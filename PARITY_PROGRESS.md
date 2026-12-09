@@ -335,9 +335,28 @@ All 47 pages measured: 34 within 3 px of hosted, 13 differing. Causes found:
 - Still to check after deploy: events (−50), type-mapping (−46),
   pod-types, on-chain-metadata (bare pre), remaining pages with diff.
 
+## Sweep 3 (after server code blocks / 12px / card margin deploy)
+
+37/47 pages within 3 px of hosted; the other 10 are all tables
+(migrating, account-constraints, runtimes, account-layout, pod-types,
+cli/commands, cli/naclac-toml, reference/prelude, type-mapping,
+account-space). `/concepts/events` −50 → −2 and `/examples` 0: the server
+code-block and card-margin fixes confirmed live (no bare `<pre>` left).
+- Table cause: hosted cell padding is 8px on both sides, except first
+  column (left 0) and last column (right 0); mine was 0 left on every cell,
+  so cells were 8 px too wide and wrapped differently. Fixed (th and td).
+- Icons: user chose to keep loading them from Mintlify's CDN (option 1).
+  Font Awesome Free icons are CC BY 4.0 (bundling allowed with licence), but
+  7 of the 8 icons in these docs are `regular`-style Pro icons not in the
+  free set; only `handshake` is free in `regular`. Decision recorded; no
+  action.
+- NOTE: Vercel dependency is `#main`; the redeploy did pick up new commits
+  (build cache did not pin the old git dependency).
+
 ## In progress
 
-- Push, redeploy, re-run sweep, then light-mode/tablet/phone passes.
+- Push the table padding fix, redeploy, re-run sweep, then light-mode,
+  tablet and phone passes.
 
 ## Next steps
 

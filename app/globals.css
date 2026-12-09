@@ -805,8 +805,14 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   font-weight: 600;
   text-align: left;
   white-space: normal;
-  padding: 0 0.5rem 0.5rem 0;
+  padding: 0 0.5rem 0.5rem;
   border-bottom: 0;
+}
+:root[data-docs-theme="mint"] .prose thead th:first-child:not(:where(.not-prose, .not-prose *, [class])) {
+  padding-left: 0;
+}
+:root[data-docs-theme="mint"] .prose thead th:last-child:not(:where(.not-prose, .not-prose *, [class])) {
+  padding-right: 0;
 }
 :root[data-docs-theme="mint"] .prose tbody tr:not(:where(.not-prose, .not-prose *, [class])) {
   border-bottom: 1px solid rgb(var(--gray-100));
@@ -818,10 +824,16 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   border-bottom-width: 0;
 }
 :root[data-docs-theme="mint"] .prose tbody td:not(:where(.not-prose, .not-prose *, [class])) {
-  padding: 0.5rem 0.5rem 0.5rem 0;
+  padding: 0.5rem;
   border-bottom: 0;
   vertical-align: baseline;
   min-width: 150px;
+}
+:root[data-docs-theme="mint"] .prose tbody td:first-child:not(:where(.not-prose, .not-prose *, [class])) {
+  padding-left: 0;
+}
+:root[data-docs-theme="mint"] .prose tbody td:last-child:not(:where(.not-prose, .not-prose *, [class])) {
+  padding-right: 0;
 }
 
 
