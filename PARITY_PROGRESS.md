@@ -260,10 +260,26 @@ Known, intentionally different: search bar wider (no "Ask Assistant").
   Mintlify hosting ignoring `package.json`. Pin the dependency to a commit
   hash once stable (currently `#main`).
 
+- RESULT (2026-12-09): new CLI works locally and on Vercel. Vercel build
+  ~9 min → ~1.5 min (install 55 s, engine build ~1 min, 154 MB build cache
+  uploaded). All 47 listed pages 200 on `docs-mint-bice.vercel.app`; unknown
+  URL → the renderer's 404 page; Paper Mono served. `cleanUrls` needed
+  (confirmed: without it only `/` worked).
+- Language-less fences: `language="text"` did NOT fix them. The package's
+  `getShikiHighlightedHtml` returns early for `language === "text"` (and
+  `className === "lang-text"`), so the block stays a bare div. Any other
+  plain-text name (`plaintext`) goes through shiki as lang "text" and gives
+  hosted-identical `pre.shiki`. `fenceLanguage()` now maps missing and
+  `text` → `plaintext` (Pre and CodeGroup). Verify on next deploy with the
+  7-page code-text compare (live vs hosted).
+- Known, not fixed: hosted keeps every CodeGroup tab's `<pre>` in the DOM
+  (hidden); ours renders only the active tab (package behaviour). No visual
+  difference; affects text search of inactive tabs.
+
 ## In progress
 
-- Verify the new CLI locally, then on Vercel; re-run the 6-page code-text
-  compare and continue the per-page sweep from `/installation`.
+- Push the `plaintext` fix, redeploy, re-run the 7-page code-text compare on
+  the live site, then continue the per-page sweep from `/installation`.
 
 ## Next steps
 

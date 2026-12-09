@@ -97,6 +97,11 @@ function codeBlockText(children: ReactNode): string {
   return String(children ?? "").replace(/\n$/, "");
 }
 
+function fenceLanguage(className: string | undefined): string {
+  const language = /language-(\w+)/.exec(className ?? "")?.[1];
+  return !language || language === "text" ? "plaintext" : language;
+}
+
 type CodeElementProps = {
   className?: string;
   children?: ReactNode;
@@ -119,8 +124,7 @@ export function Pre({ children }: { children?: ReactNode }) {
     return <pre>{children}</pre>;
   }
 
-  const match = /language-(\w+)/.exec(codeElement.props.className ?? "");
-  const language = match?.[1] ?? "text";
+  const language = fenceLanguage(codeElement.props.className);
   const rawCode = codeBlockText(codeElement.props.children);
 
   return (
@@ -156,7 +160,7 @@ export function CodeGroup({ children }: { children?: ReactNode }) {
           "Naclac Error: a code block inside <CodeGroup> has no tab label. Add it after the language, e.g. ```rust Anchor."
         );
       }
-      const language = /language-(\w+)/.exec(code.props.className ?? "")?.[1] ?? "text";
+      const language = fenceLanguage(code.props.className);
       const rawCode = codeBlockText(code.props.children);
       return (
         <CodeBlock key={meta.filename} language={language} {...meta}>
