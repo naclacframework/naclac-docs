@@ -223,10 +223,47 @@ Known, intentionally different: search bar wider (no "Ask Assistant").
   default `language="text"` in `Pre` and `CodeGroup` (all themes).
   Re-verify after rebuild.
 
+## Deployment (Vercel) — 2026-12-09
+
+- First deploy of `docs-mint` worked (`docs-mint-bice.vercel.app`) but only
+  `/` resolved; deep links 404 until `cleanUrls: true` in `vercel.json`.
+  (`docs-mint.vercel.app` belongs to someone else; the naclac project URL
+  `docs-mint-naclac.vercel.app` is login-protected.)
+- Log findings: npx installed the git dependency (~4 min), then the CLI
+  installed the engine again into `~/.naclac-docs` (~3 min); pnpm failed with
+  `ERR_INVALID_THIS` on Vercel and the CLI silently fell back to yarn with no
+  lockfile (floating `^` versions); no build cache; total ~9 min.
+- Decision (user): no lockfile commit, no npm publish. Install once, from
+  GitHub, as a dependency of `docs-mint`.
+- Changes (unpushed until the user pushes):
+  - `bin/cli.js`: removed the pnpm→yarn→npm chain and the cache install;
+    `findEngineNodeModules()` walks up from the package to the
+    `node_modules` that contains Next.js, else fails with a clear error;
+    `linkNodeModules()` errors instead of silently using another folder;
+    `syncDocsAssets` no longer swallows errors; passes
+    `NACLAC_DOCS_TURBOPACK_ROOT` (common ancestor of workspace and engine
+    `node_modules`) because the old design only worked since a `yarn.lock`
+    in the cache dir made Next infer a root containing both.
+  - `next.config.mjs`: `turbopack.root` from that env var; removed the
+    duplicated, error-swallowing asset copy (the CLI already does it).
+  - `package.json`: exact versions (the set that built successfully:
+    mintlify components 1.0.20, base-ui 1.8.0, @types/react 19.3.0, …);
+    version 0.1.8 (workspace dir is version-keyed).
+  - `docs-mint`: `package.json` (devDependency
+    `github:naclacframework/naclac-docs#main`), `vercel.json`
+    (`npx naclac-docs build . --out out`, `cleanUrls`), `.gitignore`,
+    `.mintignore` lines.
+- Local checkout needs `pnpm install --ignore-workspace` inside
+  `naclac-docs` (it is not a member of the `website` pnpm workspace).
+- UNVERIFIED: Turbopack accepting `turbopack.root` above a symlinked
+  `node_modules`; `npx naclac-docs` resolving the local bin on Vercel;
+  Mintlify hosting ignoring `package.json`. Pin the dependency to a commit
+  hash once stable (currently `#main`).
+
 ## In progress
 
-- Round 6 rebuild (language default), re-run the 6-page code-text compare,
-  then continue the per-page sweep from `/installation`.
+- Verify the new CLI locally, then on Vercel; re-run the 6-page code-text
+  compare and continue the per-page sweep from `/installation`.
 
 ## Next steps
 

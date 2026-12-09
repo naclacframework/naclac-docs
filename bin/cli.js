@@ -6,7 +6,7 @@ import http from "node:http";
 import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { spawn, execSync } from "node:child_process";
+import { spawn } from "node:child_process";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -135,65 +135,44 @@ function copyDirectory(src, dest, ignore = new Set()) {
   }
 }
 
-function getEngineCacheDir() {
-  return path.join(os.homedir(), ".naclac-docs", `v${pkg.version}`);
+function fail(message) {
+  console.error(`\n\x1b[31m[naclac-docs] Error:\x1b[0m ${message}\n`);
+  process.exit(1);
 }
 
-function installDependencies(cacheDir) {
-  console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Installing engine dependencies...`);
-
-  const managers = [
-    { name: "pnpm", cmd: "pnpm install --prod --node-linker=hoisted" },
-    { name: "yarn", cmd: "yarn install --production" },
-    { name: "npm", cmd: "npm install --omit=dev --no-audit --no-fund" },
-  ];
-
-  let success = false;
-  for (const mgr of managers) {
-    try {
-      console.log(`\x1b[90m→ Trying ${mgr.name}...\x1b[0m`);
-      execSync(mgr.cmd, {
-        cwd: cacheDir,
-        stdio: "inherit",
-        shell: true,
-      });
-      success = true;
-      console.log(`\x1b[32m✓ Documentation engine ready (installed with ${mgr.name})!\x1b[0m\n`);
-      break;
-    } catch {
-      console.log(`\x1b[33m⚠ ${mgr.name} install failed or not found, trying next package manager...\x1b[0m`);
-    }
+function findEngineNodeModules() {
+  let dir = PACKAGE_ROOT;
+  for (;;) {
+    const candidate = path.join(dir, "node_modules");
+    if (fs.existsSync(path.join(candidate, "next", "dist", "bin", "next"))) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
   }
-
-  if (!success) {
-    console.error(`\n\x1b[31m[naclac-docs] Error:\x1b[0m Failed to install engine dependencies in:\n  ${cacheDir}\n\nTried pnpm, yarn, and npm, but all failed. Please check your internet connection or install pnpm/yarn/npm.\n`);
-    process.exit(1);
-  }
+  return fail(
+    "Next.js was not found in node_modules next to or above the engine. Install @naclac/docs with your package manager (in a local checkout: pnpm install --ignore-workspace)."
+  );
 }
 
 function syncDocsAssets(contentDir, engineDir) {
   const publicDir = path.join(engineDir, "public");
   fs.mkdirSync(publicDir, { recursive: true });
 
-  try {
-    const entries = fs.readdirSync(contentDir, { withFileTypes: true });
-    for (const entry of entries) {
-      const srcPath = path.join(contentDir, entry.name);
-      const destPath = path.join(publicDir, entry.name);
+  const entries = fs.readdirSync(contentDir, { withFileTypes: true });
+  for (const entry of entries) {
+    const srcPath = path.join(contentDir, entry.name);
+    const destPath = path.join(publicDir, entry.name);
 
-      if (entry.isDirectory()) {
-        if (["logo", "images", "assets", "public", "static", "img"].includes(entry.name.toLowerCase())) {
-          copyDirectory(srcPath, destPath);
-        }
-      } else {
-        const ext = path.extname(entry.name).toLowerCase();
-        if ([".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".gif", ".css"].includes(ext)) {
-          fs.copyFileSync(srcPath, destPath);
-        }
+    if (entry.isDirectory()) {
+      if (["logo", "images", "assets", "public", "static", "img"].includes(entry.name.toLowerCase())) {
+        copyDirectory(srcPath, destPath);
+      }
+    } else {
+      const ext = path.extname(entry.name).toLowerCase();
+      if ([".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".gif", ".css"].includes(ext)) {
+        fs.copyFileSync(srcPath, destPath);
       }
     }
-  } catch {
-    // Best-effort asset sync
   }
 }
 
@@ -227,48 +206,62 @@ function syncEngineFiles(srcRoot, destDir) {
   }
 }
 
-function ensureEngineInstalled() {
-  const cacheDir = getEngineCacheDir();
-  const nextBin = path.join(cacheDir, "node_modules", "next", "dist", "bin", "next");
-
-  syncEngineFiles(PACKAGE_ROOT, cacheDir);
-
-  if (fs.existsSync(nextBin)) {
-    return cacheDir;
-  }
-
-  console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Initializing documentation engine in ~/.naclac-docs/v${pkg.version} (one-time setup)...`);
-  installDependencies(cacheDir);
-  return cacheDir;
-}
-
 function getProjectWorkspaceDir(contentDir) {
   const hash = crypto.createHash("md5").update(path.resolve(contentDir)).digest("hex").slice(0, 8);
   const baseName = path.basename(contentDir).replace(/[^a-zA-Z0-9_-]/g, "") || "docs";
   return path.join(os.homedir(), ".naclac-docs", `v${pkg.version}`, "workspaces", `${baseName}-${hash}`);
 }
 
+function linkNodeModules(workspaceDir, engineNodeModules) {
+  const link = path.join(workspaceDir, "node_modules");
+  let existing = null;
+  try {
+    existing = fs.lstatSync(link);
+  } catch (err) {
+    if (err.code !== "ENOENT") fail(`Cannot inspect ${link} (${err.code}).`);
+  }
+
+  if (existing) {
+    if (!existing.isSymbolicLink()) {
+      fail(`${link} exists and is not a link to the engine's node_modules. Delete the ${workspaceDir} folder and run again.`);
+    }
+    if (fs.realpathSync(link) === fs.realpathSync(engineNodeModules)) return;
+    fs.rmSync(link, { force: true });
+  }
+
+  try {
+    fs.symlinkSync(engineNodeModules, link, process.platform === "win32" ? "junction" : "dir");
+  } catch (err) {
+    fail(`Cannot link ${link} to ${engineNodeModules} (${err.code}).`);
+  }
+}
+
+function commonAncestor(a, b) {
+  if (path.parse(a).root.toLowerCase() !== path.parse(b).root.toLowerCase()) {
+    fail(`${a} and ${b} are on different drives. Run naclac-docs from a project on the same drive as your home folder.`);
+  }
+  const partsA = a.split(path.sep);
+  const partsB = b.split(path.sep);
+  const shared = [];
+  for (let i = 0; i < Math.min(partsA.length, partsB.length); i++) {
+    if (partsA[i].toLowerCase() !== partsB[i].toLowerCase()) break;
+    shared.push(partsA[i]);
+  }
+  return shared.length <= 1 ? path.parse(a).root : shared.join(path.sep);
+}
+
 function ensureProjectWorkspace(contentDir) {
-  const masterEngineDir = ensureEngineInstalled();
+  const engineNodeModules = findEngineNodeModules();
   const workspaceDir = getProjectWorkspaceDir(contentDir);
   fs.mkdirSync(workspaceDir, { recursive: true });
 
-  const masterNodeModules = path.join(masterEngineDir, "node_modules");
-  const workspaceNodeModules = path.join(workspaceDir, "node_modules");
-
-  if (!fs.existsSync(workspaceNodeModules)) {
-    try {
-      const symlinkType = process.platform === "win32" ? "junction" : "dir";
-      fs.symlinkSync(masterNodeModules, workspaceNodeModules, symlinkType);
-    } catch {
-      return masterEngineDir;
-    }
-  }
+  linkNodeModules(workspaceDir, engineNodeModules);
 
   syncEngineFiles(PACKAGE_ROOT, workspaceDir);
   syncDocsAssets(contentDir, workspaceDir);
 
-  return workspaceDir;
+  const turbopackRoot = commonAncestor(fs.realpathSync(workspaceDir), fs.realpathSync(engineNodeModules));
+  return { engineDir: workspaceDir, turbopackRoot };
 }
 
 function resolveContentDir(targetDir) {
@@ -389,7 +382,7 @@ Follow these simple steps:
 
 function runDev(args) {
   const contentDir = resolveContentDir(args.targetDir);
-  const engineDir = ensureProjectWorkspace(contentDir);
+  const { engineDir, turbopackRoot } = ensureProjectWorkspace(contentDir);
   const nextBin = path.join(engineDir, "node_modules", "next", "dist", "bin", "next");
 
   console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Loading documentation from: \x1b[36m${contentDir}\x1b[0m`);
@@ -398,6 +391,7 @@ function runDev(args) {
   const env = {
     ...process.env,
     CONTENT_DIR: contentDir,
+    NACLAC_DOCS_TURBOPACK_ROOT: turbopackRoot,
     PORT: String(args.port),
   };
 
@@ -420,7 +414,7 @@ function runDev(args) {
 
 function runBuild(args) {
   const contentDir = resolveContentDir(args.targetDir);
-  const engineDir = ensureProjectWorkspace(contentDir);
+  const { engineDir, turbopackRoot } = ensureProjectWorkspace(contentDir);
   const nextBin = path.join(engineDir, "node_modules", "next", "dist", "bin", "next");
   const outputDir = path.resolve(process.cwd(), args.out);
 
@@ -429,6 +423,7 @@ function runBuild(args) {
   const env = {
     ...process.env,
     CONTENT_DIR: contentDir,
+    NACLAC_DOCS_TURBOPACK_ROOT: turbopackRoot,
     DOCS_EXPORT: "true",
   };
 
