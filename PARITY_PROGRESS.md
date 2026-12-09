@@ -1,0 +1,236 @@
+# Mintlify parity + DX progress (naclac docs)
+
+Reference: `https://naclac-0d426068.mintlify.site/` (Mintlify, theme `mint`).
+Local: `node bin/cli.js build ..\docs` then `node bin/cli.js start -p 3001` → `http://localhost:3001/`.
+Browser tool: browser-use MCP (Claude in Chrome extension was not connected).
+
+Goal agreed with the user (2026-12-09): the renderer must render any Mintlify
+docs project faithfully (not be tailored to naclac's content), match the
+Mintlify reference closely, improve DX where Mintlify falls short, and be
+responsive on desktop / tablet / phone for every page.
+
+## Confirmed findings
+
+1. **Theme not supported.** `docs.json` says `"theme": "mint"`. The renderer
+   only knows `luma` and `sequoia` (`content/nav.ts:208`); any other theme
+   silently renders as `luma`. Its layout was built against swiv-docs
+   (`sequoia`, see `SWIV_PARITY_AUDIT.md`). This is why the header, tabs,
+   sidebar and widths differ from the reference.
+2. Visible differences on `/migrating-from-anchor` at 1366×679 (dark):
+   - Reference header is two rows: logo + search bar (`Ctrl K`) + "Ask
+     Assistant" (`Ctrl I`) + GitHub link + theme button; second row holds
+     underline-style tabs. Local is one row with pill tabs and icon-only search.
+   - `navbar.links` (GitHub) is not rendered locally.
+   - Reference active sidebar item is a tinted pill; local is coloured text.
+   - Reference sidebar groups are bolder/larger; spacing differs.
+   - Reference shows an "Ask a question" box (Mintlify AI assistant — hosted
+     service, cannot be reproduced locally).
+3. Fallbacks found (reported to the user, not changed yet):
+   - `content/nav.ts:208` unknown theme → `luma`.
+   - `content/nav.ts:245-247` invalid/missing colour hex → built-in default.
+   - `content/nav.ts:259` missing `navbar.primary.label` → "Launch App".
+   - `content/nav.ts:192` missing `docs.json` → tries `mint.json` (Mintlify's
+     own legacy name; probably legitimate, needs a decision).
+   - `next.config.mjs` asset sync swallows all errors ("Best-effort").
+   - `bin/cli.js` installer falls back pnpm → yarn → npm.
+   - `bin/cli.js` `--port`/`--host` invalid values → 3000 / localhost.
+4. Content issue in `website/docs/docs.json`: `reference/prelude` is listed
+   twice in the "Language reference" group.
+5. `website/naclac-docs` is its own git repo (remote
+   `naclacframework/naclac-docs`) with uncommitted changes from earlier work
+   plus this session's fixes (CodeGroup, Columns, start command, SVG props).
+
+6. **Gray palette is derived, not fixed** (confirmed): every `--gray-N` is
+   Tailwind's `neutral-N` mixed 3% toward `colors.primary`, rounded.
+   Verified exactly for all 11 steps against naclac (green `#16A34A`) and
+   spot-checked (50, 500) against swiv (purple `#7a4deb`).
+   `--background-dark` does NOT follow that rule (naclac `9 13 13`, swiv
+   `11 10 15`); its derivation is still unknown — needs more mint-theme
+   sites with known `docs.json` to pin down.
+7. Reference captures (local only, not in repo):
+   scratchpad `ref/migrating-dark-1366.html` (full DOM) and `ref/all.css`
+   (all Mintlify CSS rules). Mint chrome uses `data-layout-item` hooks
+   (toc, toc-item, page-header, pagination, footer) styled from one global
+   stylesheet; content headings use `.anchor-link`; paragraphs are
+   `<span data-as="p">`; tables sit in a full-bleed scroll wrapper.
+   Fonts: Inter (variable) + "Paper Mono" (Mintlify-hosted, likely not
+   redistributable — needs a decision).
+8. Mint measured values (1366 wide, dark): navbar 64px row + 48px tab row
+   (`--topbar-tabs-height: 3rem`), container `max-w-8xl px-8`, sidebar
+   `18rem` sticky, content column `max-w-(content-width+5.95rem)` with
+   `lg:pl-[5.7rem] lg:-ml-12`, TOC `w-[19rem] pl-10` sticky at `9.5rem`,
+   H1 36px/600, H2 24px/600 -0.6px, H3 20px/600 -0.5px, body 16px/28px
+   gray-400 (dark), inline code 14px/500 `px-2 py-0.5 rounded-md`.
+   Pagination is plain text + chevrons (no cards); no feedback widget.
+
+## Agreed decisions (2026-12-09)
+
+- Add `mint` as a real theme; unsupported themes error clearly.
+- Fix fallbacks 1, 2, 3, 5, 7 to error; keep `mint.json` (Mintlify's own
+  legacy name); installer chain to be decided by the user.
+- Duplicate `reference/prelude` removed from `website/docs/docs.json`.
+
+9. Gray rule re-confirmed: deriving swiv's palette reproduces all 11
+   previously hard-coded sequoia values exactly. Rule now also verified on
+   hoppscotch (mint), helicone (mint), perplexity (almond), mintlify.com
+   (sequoia). Does NOT hold for `aspen` (cartesia). Unverified for `luma`
+   (left on its hard-coded table).
+10. `--background-dark` samples: naclac & hoppscotch (green primaries)
+    `9 13 13`; helicone (blue) `9 12 15`; swiv/sequoia (purple) `11 10 15`;
+    mintlify/sequoia (green) `10 13 13`. Looks like a per-hue-family table;
+    rule not derivable from outside. `mint` currently uses `9 13 13` — open
+    question for the user.
+11. Bug (all themes): `app/layout.tsx` set `.dark { --primary: colors.dark }`.
+    Mintlify emits one `:root` block only; live mint page in dark keeps
+    `--primary = colors.primary`. Override removed.
+12. `CopyPageButton` copies the page URL, not Markdown; its "More actions"
+    chevron also just copies; clipboard failure is silently swallowed;
+    hidden below `sm`. Mintlify copies Markdown and opens a menu with the
+    `contextual.options`. To raise with the user.
+13. Real Mintlify navigation shapes the renderer cannot parse yet (seen in
+    hoppscotch/firecrawl docs.json): `navigation.anchors` with groups,
+    nested groups (object entries in `pages`), `versions`, link-only tabs
+    (`href`), group `icon`. Phase 2 work.
+14. Icons, social icons and the GitHub star icon are loaded from Mintlify's
+    CDN (`d3gk2c5xim1je2.cloudfront.net`). Reusability/privacy concern to
+    raise.
+15. Mint fonts: Mintlify uses "Paper Mono" for code; we use JetBrains Mono.
+    Licence of Paper Mono not verified — do not bundle without checking.
+
+## Done (unverified until rebuilt and compared)
+
+- `content/nav.ts`: themes `luma | sequoia | mint`; missing/unknown theme,
+  missing/invalid colours, incomplete `navbar.primary` button, incomplete
+  `navbar.links` entries now throw `Naclac Error:` messages. Mint/sequoia
+  grays derived from primary.
+- New `components/mint/`: `navbar.tsx`, `sidebar.tsx`, `toc.tsx`,
+  `page-parts.tsx` (page header, content wrapper, pagination, footer);
+  `components/icons.ts` (icon URL resolution, errors on unknown library).
+- `app/[[...slug]]/layout.tsx` + `page.tsx`: mint branch.
+- `globals.css`: mint content typography; native page scrollbar restored
+  for mint; `--container-8xl: 92rem`.
+- `search.tsx` `hideTrigger`; `theme-toggle.tsx` `variant`; `mobile-nav.tsx`
+  mint item styling, `links` in the mobile menu, `DocsTheme` type.
+
+## Round 1 comparison (`/migrating-from-anchor`, 1366 dark) — confirmed
+
+Pixel-equal: navbar, logo, tabs, sidebar group/active pill, eyebrow, H1,
+TOC + first TOC item, fonts/colours of all of those. 1100px layout matches.
+Differences found and fixed in round 2 (needs rebuild to verify):
+- `.prose > :first-child` / `:last-child` margins (description +15px,
+  first paragraph +15px, callouts +35px).
+- Heading copy button made Mintlify's hover `.anchor-link` box (was inline
+  "#", +1–2px heading height).
+- Table wrapper: `1em` margin + `1em` padding, full-bleed 20px; table cell
+  code `0.857em`.
+- Code fences: meta now parsed (`mdx/fence-meta.ts`) → title header + frame
+  (the installed CodeBlock already renders Mintlify's header/`p-0.5` frame
+  when given `filename`). Options icon/highlight/focus/lines/wrap/expandable
+  supported; unknown options throw. Applies to all themes.
+- Tabs: first child of a tab panel loses its top margin (all themes).
+- Mobile: row-1 bottom border, bolder search icon, Copy page shown below the
+  description under 520px header width (container query), drawer width
+  `85dvw` (19–22rem), 16px text, Mintlify tab-switcher style.
+Known, intentionally different: search bar wider (no "Ask Assistant").
+
+## Round 2 findings (user-reported + confirmed)
+
+- User saw bullet dots on Tabs labels: my mint list rules styled component
+  lists. Mintlify's prose rules exclude `.not-prose` and have zero
+  specificity so component classes win. Fix: every mint content rule now
+  excludes `.not-prose` subtrees and elements that carry a `class` (headings
+  use `[id]` instead); body colour set via `--tw-prose-body` so component
+  colour utilities still win.
+- Step titles were grey and 12px low because the unlayered mint `p`/colour
+  rules overrode `mt-2`/`text-gray-200`. Same fix.
+- Note: the package puts its typography in `@layer utilities`, so moving the
+  mint rules into `@layer components` does NOT work (tried, reverted).
+- Installed `@mintlify/components` (1.0.19, latest 1.1.1 has the same
+  classes) uses `stone-*` inside components; hosted Mintlify uses the
+  primary-tinted `gray-*`. Fix (all themes): `--color-stone-N` →
+  `rgb(var(--gray-N))`.
+- Hosted-vs-package class diffs per component part (script `diff_parts2`):
+  tabs-list dark border `gray-200/10` (fixed, all themes); Columns/CardGroup
+  get `card-group gap-y-0 sm:grid-cols-[…]!` and no `not-prose` wrapper
+  (all themes — re-verify swiv in phase 2); card hover lift/shadow disabled
+  for mint (hosted only changes border colour); first/last-child margin
+  reset limited to class-less elements (it was stripping cards' `my-2`).
+- Green colour check: every green text/border/background computes
+  identically on both sites in dark and light — user's "lighter green" not
+  reproduced by measurement; asked the user to point at it.
+- Package ships components the renderer does not register (Badge,
+  Expandable, Frame, Icon, Panel, Tile, Tooltip, Tree, Update, View,
+  Mermaid, Color, Property/ParamField) — phase 2.
+- Pixel diff tool: `scratchpad/tools/pngdiff.py` (pure Python PNG decode,
+  no Pillow). Background-tab screenshots time out; capture in one activated
+  tab (`t2`) navigating between both sites.
+- Paper Mono: SIL OFL 1.1 (Lost Coast Labs/Paper Design, based on Geist
+  Mono). Bundling allowed with licence text. Needs user approval to
+  download.
+
+## Round 4 (2026-12-09) — confirmed, fixed in source
+
+- browser-use outage cause: I passed two base64 screenshots into one `js()`
+  call → daemon IPC "chunk exceed the limit" → every later call reused the
+  dead connection. Recovery: stop stuck `browser_harness.daemon` processes,
+  user reconnects the MCP server, start the daemon manually once. Rules now:
+  never send large data into `js()`; one comparison per call; capture in my
+  own window (`Target.createTarget newWindow`), which must stay visible
+  (Chrome pauses hidden/covered windows, screenshots then time out).
+- Paper Mono (OFL 1.1) bundled: `app/fonts/paper-mono/` (variable woff2,
+  pinned commit 391e803, + OFL.txt); `--font-mono` for all themes. Inline
+  code widths now match Mintlify to 0.01px.
+- Mintlify named colours = Tailwind v3 sRGB swatches (measured list in
+  globals.css `:root`), ours were v4 oklch → callouts etc. off. All themes.
+- `html { font-feature-settings: "cv02","cv03","cv04","cv11" }` (Mintlify
+  base rule). All themes.
+- `<table>` had utility classes → excluded from mint table rules (+475px on
+  migrating page). Classes removed from `mdx-loader.tsx` Table.
+- Paragraph right after h2/h3/h4: margin-top 0 (Mintlify rule); was +2px
+  per heading on every page.
+- Footer: `mt-[86px]` = space Mintlify's assistant bar occupies above it.
+- Card links underlined (package typography) → `a.card` no decoration;
+  card icon `display:block` (was 3.6px low). All themes.
+- Pagination chevron: Mintlify's 3×6 stroked chevron.
+- TOC: active top-level item gets Mintlify's `-0.15px/0.15px` text-shadow.
+- Copy icons: Copy-page and code-block copy buttons now a clipboard
+  (Lucide, ISC) like Mintlify; code-block one via CSS mask on the package's
+  `svg[viewBox="0 0 18 18"]` (the "copied" check icon is untouched).
+- BUG in @mintlify/components `dedent` (all themes): strips the common
+  indent of lines 2..n, ignoring line 1 → corrupted 8 code blocks (nacvm:74,
+  code-generation:21,52, remaining-accounts:162, associated-token-accounts
+  :136, migrating-from-anchor:270, verifiable-builds:78,
+  build-a-launchpad:50). Also strips a shared indent when every line has
+  one. Final fix: Turbopack loader rule in `next.config.mjs` →
+  `mdx/keep-indent-loader.cjs` replaces the package's `dedent` module with
+  one that only trims blank leading/trailing lines (throws a
+  `Naclac Error:` if the module's export shape changes). The earlier
+  "\n"-prefix workaround was removed. Verify after rebuild: the 8 blocks
+  above keep their indentation (hosted Mintlify renders them indented).
+- Height sweep (before these fixes): migrating 0, others −23…−52 (= footer
+  gap + 2px/heading). Launchpad −1074 was a measurement race (viewport not
+  applied yet); re-measured fine.
+- Verified equal: card grid, steps, code group (except icons above), TOC,
+  page top in dark + light.
+
+- VERIFIED after rebuild: loader rule applied; `/migrating-from-anchor`,
+  `/concepts/remaining-accounts`, `/guides/associated-token-accounts` code
+  text identical to hosted (trailing-newline difference only).
+- Found: fences WITHOUT a language (trees, output, version lists) render as
+  a bare div on ours (package skips highlighting when no language) vs
+  `pre.shiki` plain text on hosted; ours 28px taller. Seen on nacvm (1),
+  code-generation (2), verifiable-builds (4), build-a-launchpad (1). Fix:
+  default `language="text"` in `Pre` and `CodeGroup` (all themes).
+  Re-verify after rebuild.
+
+## In progress
+
+- Round 6 rebuild (language default), re-run the 6-page code-text compare,
+  then continue the per-page sweep from `/installation`.
+
+## Next steps
+
+1. Implement the `mint` theme shell (header, tabs, sidebar, content widths,
+   TOC) from measured reference values.
+2. Page-by-page comparison of all 50 pages at 1366 / 820 / 390 widths,
+   dark + light, logging each difference and fix here.

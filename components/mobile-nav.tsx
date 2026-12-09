@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import type { NavTab } from "@/content/nav";
+import type { AnchorItem, DocsTheme, NavTab } from "@/content/nav";
 import {
   applyTheme,
   readStoredTheme,
@@ -25,6 +25,7 @@ export function MobileNavbarMenu({
   currentTab,
   githubUrl,
   stars,
+  links = [],
 }: {
   open: boolean;
   onClose: () => void;
@@ -32,6 +33,7 @@ export function MobileNavbarMenu({
   currentTab: string;
   githubUrl?: string;
   stars?: number | null;
+  links?: Array<{ label: string; href: string }>;
 }) {
   const [mounted, setMounted] = useState(false);
 
@@ -60,7 +62,7 @@ export function MobileNavbarMenu({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="fixed right-4 top-14 z-50 w-72 origin-top-right rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#18181b] p-4 shadow-2xl animate-fade-in-up overscroll-contain touch-pan-y">
+      <div className="fixed right-4 top-14 z-50 w-72 origin-top-right rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[rgb(var(--background-dark))] p-4 shadow-2xl animate-fade-in-up overscroll-contain touch-pan-y">
         <div className="flex items-center justify-between pb-3">
           <span className="font-semibold text-sm text-gray-900 dark:text-gray-100">
             {currentTab}
@@ -109,6 +111,23 @@ export function MobileNavbarMenu({
             );
           })}
         </div>
+
+        {links.length > 0 && (
+          <div className="mt-2 pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-1">
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onClose}
+                className="py-1 text-base font-medium text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-primary-light transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        )}
 
         {githubUrl && (
           <div className="mt-2 pt-3 border-t border-gray-100 dark:border-gray-800">
@@ -160,6 +179,10 @@ export function MobileSidebarDrawer({
   tab,
   currentSlugKey,
   siteName,
+  logo,
+  anchors = [],
+  theme = "luma",
+  iconLibrary = "fontawesome",
 }: {
   open: boolean;
   onClose: () => void;
@@ -168,6 +191,10 @@ export function MobileSidebarDrawer({
   tab: NavTab;
   currentSlugKey: string;
   siteName?: string;
+  logo?: { light?: string; dark?: string };
+  anchors?: AnchorItem[];
+  theme?: DocsTheme;
+  iconLibrary?: string;
 }) {
   const [mounted, setMounted] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>("system");
@@ -227,15 +254,49 @@ export function MobileSidebarDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 flex h-[100dvh] max-h-[100dvh] w-72 sm:w-80 max-w-[85vw] flex-col bg-white dark:bg-[#0e0d0f] border-r border-gray-100 dark:border-gray-800 shadow-2xl animate-slide-in-left overflow-hidden overscroll-contain">
+      <div
+        className={
+          "relative z-10 flex h-[100dvh] max-h-[100dvh] flex-col bg-white dark:bg-[rgb(var(--background-dark))] shadow-2xl animate-slide-in-left overflow-hidden overscroll-contain " +
+          (theme === "mint"
+            ? "w-[85dvw] min-w-[19rem] max-w-[22rem] text-base"
+            : "w-72 sm:w-80 max-w-[85vw] border-r border-gray-100 dark:border-white/10")
+        }
+      >
         {/* Drawer Header: Logo + Theme Toggle */}
-        <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 px-5 py-3 shrink-0 touch-none">
+        <div
+          className={
+            "flex items-center justify-between shrink-0 touch-none " +
+            (theme === "mint" ? "px-4 pt-4 pb-3" : "border-b border-gray-100 dark:border-white/10 px-5 py-3")
+          }
+        >
           <Link
             href="/"
             onClick={onClose}
-            className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-200"
+            className="select-none flex items-center h-7"
           >
-            {siteName ?? "Naclac"}
+            <span className="sr-only">{siteName} home page</span>
+            {logo ? (
+              <>
+                {logo.light && (
+                  <img
+                    src={logo.light}
+                    alt={siteName ?? "Logo"}
+                    className="nav-logo w-auto h-6 object-contain block dark:hidden"
+                  />
+                )}
+                {logo.dark && (
+                  <img
+                    src={logo.dark}
+                    alt={siteName ?? "Logo"}
+                    className="nav-logo w-auto h-6 object-contain hidden dark:block"
+                  />
+                )}
+              </>
+            ) : (
+              <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-200">
+                {siteName ?? "Naclac"}
+              </span>
+            )}
           </Link>
           <div className="flex items-center border border-gray-200 dark:border-white/10 rounded-full p-0.5 bg-gray-50 dark:bg-white/[0.04]">
             {THEME_OPTIONS.map((opt) => (
@@ -261,11 +322,15 @@ export function MobileSidebarDrawer({
 
         {/* Tab Dropdown Selector */}
         {tabs && tabs.length > 1 && (
-          <div className="relative px-5 pt-3 pb-1 shrink-0">
+          <div className={"relative pt-3 pb-1 shrink-0 " + (theme === "mint" ? "px-4" : "px-5")}>
             <button
               type="button"
               onClick={() => setTabDropdownOpen((v) => !v)}
-              className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-semibold border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] text-gray-900 dark:text-gray-100 hover:bg-gray-100/50 dark:hover:bg-white/[0.05] transition-colors"
+              className={
+                theme === "mint"
+                  ? "w-full flex items-center justify-between pl-4 pr-3.5 h-10 rounded-[0.85rem] border border-gray-200/70 dark:border-white/[0.07] hover:bg-gray-600/5 dark:hover:bg-gray-200/5 text-base font-normal text-gray-800 dark:text-gray-300"
+                  : "w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-semibold border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02] text-gray-900 dark:text-gray-100 hover:bg-gray-100/50 dark:hover:bg-white/[0.05] transition-colors"
+              }
             >
               <span>{tab.tab}</span>
               <svg
@@ -288,7 +353,7 @@ export function MobileSidebarDrawer({
             </button>
 
             {tabDropdownOpen && (
-              <div className="absolute left-5 right-5 top-13 z-20 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#18181b] p-1.5 shadow-xl">
+              <div className="absolute left-5 right-5 top-13 z-20 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[rgb(var(--gray-900))] p-1.5 shadow-xl">
                 {tabs.map((t) => {
                   const firstPage = t.groups[0]?.pages[0];
                   const active = t.tab === (currentTab ?? tab.tab);
@@ -319,29 +384,89 @@ export function MobileSidebarDrawer({
           </div>
         )}
 
+        {/* Global Anchors */}
+        {anchors.length > 0 && (
+          <ul className="list-none px-5 pt-3 pb-1 space-y-1">
+            {anchors.map((item) => {
+              const iconName = item.icon ?? "globe";
+              const iconUrl =
+                iconLibrary === "lucide"
+                  ? `https://d3gk2c5xim1je2.cloudfront.net/lucide/v1.16.0/${iconName}.svg`
+                  : `https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/solid/${iconName}.svg`;
+
+              return (
+                <li key={item.href} className="list-none">
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="link nav-anchor pl-4 group flex items-center text-sm leading-6 py-1 gap-3.5 text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300 transition-colors"
+                  >
+                    <svg
+                      className="size-4 shrink-0 bg-gray-400 dark:bg-gray-500 group-hover:bg-primary dark:group-hover:bg-primary-light transition-colors"
+                      aria-hidden="true"
+                      style={{
+                        maskImage: `url("${iconUrl}")`,
+                        WebkitMaskImage: `url("${iconUrl}")`,
+                        maskRepeat: "no-repeat",
+                        WebkitMaskRepeat: "no-repeat",
+                        maskPosition: "center",
+                        WebkitMaskPosition: "center",
+                        maskSize: "100%",
+                      }}
+                    />
+                    <span>{item.anchor}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
         {/* Sidebar Nav Items */}
-        <div className="scrollbar-common flex-1 overflow-y-auto px-5 py-4 min-h-0 overscroll-contain touch-pan-y">
-          <div className="text-sm">
+        <div
+          className={
+            "scrollbar-common flex-1 overflow-y-auto min-h-0 overscroll-contain touch-pan-y " +
+            (theme === "mint" ? "px-4 pt-3 pb-12" : "px-5 py-4")
+          }
+        >
+          <div className={theme === "mint" ? "text-base" : "text-sm"}>
             {tab.groups.map((group) => (
               <div key={group.group} className="mb-6 last:mb-0">
-                <div className="sidebar-group-header flex items-center gap-2.5 pl-4 mb-2.5 font-semibold text-gray-900 dark:text-gray-200 text-xs capitalize">
+                <div
+                  className={
+                    "sidebar-group-header flex items-center gap-2.5 pl-4 mb-2.5 text-gray-900 dark:text-gray-200 " +
+                    (theme === "mint"
+                      ? "font-semibold"
+                      : theme === "sequoia"
+                      ? "text-xs font-normal"
+                      : "text-xs font-semibold capitalize")
+                  }
+                >
                   <h3 className="sidebar-title text-[length:inherit] font-[inherit]">
                     {group.group}
                   </h3>
                 </div>
                 <ul className="sidebar-group space-y-px">
                   {group.pages.map((page) => {
-                    const active = page.slug.join("/") === currentSlugKey;
+                    const activeSlug = currentSlugKey || "index";
+                    const active = page.slug.join("/") === activeSlug || page.id === activeSlug;
+                    const pageHref = page.id === "index" ? "/" : `/${page.slug.join("/")}`;
                     return (
                       <li key={page.id} className="relative">
                         <Link
-                          href={`/${page.slug.join("/")}`}
+                          href={pageHref}
                           onClick={onClose}
                           className={
-                            "group flex items-start pr-3 py-1.5 pl-4 gap-x-3 text-left break-words hyphens-auto w-full rounded-md transition-colors " +
-                            (active
-                              ? "text-primary dark:text-primary-light [text-shadow:-0.2px_0_0_currentColor,0.2px_0_0_currentColor]"
-                              : "text-gray-700 dark:text-gray-400 hover:text-primary hover:dark:text-primary-light")
+                            theme === "mint"
+                              ? "group flex items-start pr-3 py-1.5 pl-4 gap-x-3 text-left break-words hyphens-auto w-full rounded-xl " +
+                                (active
+                                  ? "bg-primary/10 text-primary [text-shadow:-0.2px_0_0_currentColor,0.2px_0_0_currentColor] dark:text-primary-light dark:bg-primary-light/10"
+                                  : "hover:bg-gray-600/5 dark:hover:bg-gray-200/5 text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300")
+                              : "group flex items-start pr-3 py-1.5 pl-4 gap-x-3 text-left break-words hyphens-auto w-full rounded-md transition-colors " +
+                                (active
+                                  ? "text-primary dark:text-primary-light [text-shadow:-0.2px_0_0_currentColor,0.2px_0_0_currentColor]"
+                                  : "text-gray-700 dark:text-gray-400 hover:text-primary hover:dark:text-primary-light")
                           }
                         >
                           <span className="min-w-0 max-w-full break-words hyphens-auto">

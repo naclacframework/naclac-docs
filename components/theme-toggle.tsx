@@ -95,7 +95,7 @@ const OPTIONS: { pref: ThemePreference; label: string }[] = [
   { pref: "dark", label: "Dark" },
 ];
 
-export function ThemeToggle() {
+export function ThemeToggle({ variant = "pill" }: { variant?: "pill" | "plain" }) {
   const [pref, setPref] = useState<ThemePreference>("system");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -140,7 +140,11 @@ export function ThemeToggle() {
         onClick={() => setOpen((v) => !v)}
         aria-label="Change theme preference"
         aria-expanded={open}
-        className="group p-2 flex items-center justify-center w-9 h-9 rounded-full bg-gray-950/[0.03] dark:bg-white/[0.03] hover:bg-gray-950/10 dark:hover:bg-white/10 transition-colors"
+        className={
+          variant === "plain"
+            ? "group p-2 flex items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+            : "group p-2 flex items-center justify-center w-9 h-9 rounded-full bg-gray-950/[0.03] dark:bg-white/[0.03] hover:bg-gray-950/10 dark:hover:bg-white/10 transition-colors"
+        }
       >
         {THEME_ICONS[pref]}
       </button>

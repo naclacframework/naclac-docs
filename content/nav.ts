@@ -15,19 +15,106 @@ type DocsJsonTab = {
   groups: DocsJsonGroup[];
 };
 
+export type AnchorItem = {
+  anchor: string;
+  icon?: string;
+  href: string;
+};
+
 type DocsJson = {
   name: string;
+  theme?: string;
+  description?: string;
+  favicon?: string;
+  colors?: {
+    primary?: string;
+    light?: string;
+    dark?: string;
+  };
+  icons?: {
+    library?: "lucide" | "fontawesome" | string;
+  };
+  styling?: {
+    eyebrows?: "breadcrumbs" | "default" | string;
+    [key: string]: unknown;
+  };
+  logo?: string | {
+    light?: string;
+    dark?: string;
+  };
   navbar?: {
-    primary?: { type: string; href: string };
+    links?: Array<{ label?: string; href: string }>;
+    primary?: {
+      type: string;
+      label?: string;
+      href: string;
+    };
+  };
+  footer?: {
+    socials?: Record<string, string>;
+  };
+  contextual?: {
+    options?: string[];
   };
   navigation: {
+    global?: {
+      anchors?: AnchorItem[];
+    };
     tabs: DocsJsonTab[];
   };
 };
 
+export type ThemeCssVariables = {
+  backgroundDark: string;
+  backgroundLight: string;
+  gray50: string;
+  gray100: string;
+  gray200: string;
+  gray300: string;
+  gray400: string;
+  gray500: string;
+  gray600: string;
+  gray700: string;
+  gray800: string;
+  gray900: string;
+  gray950: string;
+};
+
 export type SiteConfig = {
   name: string;
+  theme: DocsTheme;
+  description?: string;
+  favicon?: string;
   githubUrl?: string;
+  colors: {
+    primaryRgb: string;
+    lightRgb: string;
+    darkRgb: string;
+  };
+  cssVariables: ThemeCssVariables;
+  logo?: {
+    light?: string;
+    dark?: string;
+  };
+  primaryButton?: {
+    label: string;
+    href: string;
+  };
+  navbarLinks: Array<{ label: string; href: string }>;
+  anchors: AnchorItem[];
+  footer?: {
+    socials?: Record<string, string>;
+  };
+  icons?: {
+    library?: "lucide" | "fontawesome" | string;
+  };
+  styling?: {
+    eyebrows?: "breadcrumbs" | "default" | string;
+  };
+  contextual?: {
+    options?: string[];
+  };
+  customCss?: string;
 };
 
 export type NavPage = {
@@ -57,8 +144,106 @@ function idToSlug(id: string): string[] {
   return id.split("/");
 }
 
-function slugKey(slug: string[]): string {
+function slugKey(slug?: string[]): string {
+  if (!slug || slug.length === 0) return "index";
   return slug.join("/");
+}
+
+export const SUPPORTED_THEMES = ["luma", "sequoia", "mint"] as const;
+export type DocsTheme = (typeof SUPPORTED_THEMES)[number];
+
+function resolveTheme(theme: string | undefined): DocsTheme {
+  if (theme === undefined) {
+    throw new Error(
+      `Naclac Error: docs.json has no "theme". Set it to one of: ${SUPPORTED_THEMES.join(", ")}.`
+    );
+  }
+  const match = SUPPORTED_THEMES.find((t) => t === theme);
+  if (!match) {
+    throw new Error(
+      `Naclac Error: docs.json theme "${theme}" is not supported. Use one of: ${SUPPORTED_THEMES.join(", ")}.`
+    );
+  }
+  return match;
+}
+
+function requireColor(field: string, value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const rgb = hexToRgb(value);
+  if (rgb === null) {
+    throw new Error(
+      `Naclac Error: docs.json ${field} "${value}" is not a colour. Use #rgb, #rrggbb or rgb(r, g, b).`
+    );
+  }
+  return rgb;
+}
+
+const NEUTRAL_SCALE: Record<keyof Omit<ThemeCssVariables, "backgroundDark" | "backgroundLight">, number> = {
+  gray50: 250,
+  gray100: 245,
+  gray200: 229,
+  gray300: 212,
+  gray400: 163,
+  gray500: 115,
+  gray600: 82,
+  gray700: 64,
+  gray800: 38,
+  gray900: 23,
+  gray950: 10,
+};
+
+/**
+ * Mintlify's gray scale for the `mint` and `sequoia` themes: each step is
+ * Tailwind's neutral value mixed 3% toward the primary colour in sRGB,
+ * rounded per channel. Must stay in step with the values Mintlify itself
+ * emits, or text and borders drift in tint from the reference site.
+ */
+function primaryTintedGrays(primaryRgb: string): Omit<ThemeCssVariables, "backgroundDark" | "backgroundLight"> {
+  const primary = primaryRgb.split(" ").map(Number);
+  const entries = Object.entries(NEUTRAL_SCALE).map(
+    ([key, base]): [string, string] => [
+      key,
+      primary.map((channel) => Math.round(base + (channel - base) * 0.03)).join(" "),
+    ]
+  );
+  return Object.fromEntries(entries) as Omit<ThemeCssVariables, "backgroundDark" | "backgroundLight">;
+}
+
+function hexToRgb(color?: string): string | null {
+  if (!color) return null;
+  const c = color.trim();
+  if (c.startsWith("#")) {
+    const hex = c.slice(1);
+    if (hex.length === 3) {
+      const r = parseInt(hex[0] + hex[0], 16);
+      const g = parseInt(hex[1] + hex[1], 16);
+      const b = parseInt(hex[2] + hex[2], 16);
+      return `${r} ${g} ${b}`;
+    }
+    if (hex.length === 6) {
+      const r = parseInt(hex.substring(0, 2), 16);
+      const g = parseInt(hex.substring(2, 4), 16);
+      const b = parseInt(hex.substring(4, 6), 16);
+      return `${r} ${g} ${b}`;
+    }
+  }
+  const rgbMatch = /rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i.exec(c);
+  if (rgbMatch) {
+    return `${rgbMatch[1]} ${rgbMatch[2]} ${rgbMatch[3]}`;
+  }
+  return null;
+}
+
+function readCustomCss(): string | undefined {
+  const stylePath = path.join(CONTENT_DIR, "style.css");
+  if (fs.existsSync(stylePath)) {
+    return fs.readFileSync(stylePath, "utf-8");
+  }
+  const customPath = path.join(CONTENT_DIR, "custom.css");
+  if (fs.existsSync(customPath)) {
+    return fs.readFileSync(customPath, "utf-8");
+  }
+  return undefined;
 }
 
 function readDocsJson(): DocsJson {
@@ -80,13 +265,97 @@ function build() {
   if (process.env.NODE_ENV === "production" && cached) return cached;
 
   const docsJson = readDocsJson();
+  const theme = resolveTheme(docsJson.theme);
+
+  const primaryRgb = requireColor("colors.primary", docsJson.colors?.primary);
+  if (primaryRgb === undefined) {
+    throw new Error(
+      `Naclac Error: docs.json has no colors.primary. Add it, e.g. "colors": { "primary": "#16A34A" }.`
+    );
+  }
+  const lightRgb = requireColor("colors.light", docsJson.colors?.light) ?? primaryRgb;
+  const darkRgb = requireColor("colors.dark", docsJson.colors?.dark) ?? primaryRgb;
+
+  const cssVariables: ThemeCssVariables =
+    theme === "sequoia"
+      ? {
+          backgroundDark: "11 10 15",
+          backgroundLight: "255 255 255",
+          ...primaryTintedGrays(primaryRgb),
+        }
+      : theme === "mint"
+      ? {
+          backgroundDark: "9 13 13",
+          backgroundLight: "255 255 255",
+          ...primaryTintedGrays(primaryRgb),
+        }
+      : {
+          backgroundDark: "14 13 15",
+          backgroundLight: "255 255 255",
+          gray50: "250 246 243",
+          gray100: "245 241 239",
+          gray200: "229 225 223",
+          gray300: "213 209 207",
+          gray400: "165 161 159",
+          gray500: "119 115 113",
+          gray600: "87 83 81",
+          gray700: "69 65 63",
+          gray800: "44 40 38",
+          gray900: "30 26 23",
+          gray950: "17 13 11",
+        };
+
+  let logoObj: { light?: string; dark?: string } | undefined;
+  if (typeof docsJson.logo === "string") {
+    logoObj = { light: docsJson.logo, dark: docsJson.logo };
+  } else if (docsJson.logo) {
+    logoObj = docsJson.logo;
+  }
+
+  let primaryButtonObj: { label: string; href: string } | undefined;
+  if (docsJson.navbar?.primary?.type === "button") {
+    const { label, href } = docsJson.navbar.primary;
+    if (!label || !href) {
+      throw new Error(
+        `Naclac Error: docs.json navbar.primary of type "button" needs both "label" and "href".`
+      );
+    }
+    primaryButtonObj = { label, href };
+  }
+
   const site: SiteConfig = {
     name: docsJson.name,
+    theme,
+    description: docsJson.description,
+    favicon: docsJson.favicon,
     githubUrl:
       docsJson.navbar?.primary?.type === "github"
         ? docsJson.navbar.primary.href
         : undefined,
+    colors: {
+      primaryRgb,
+      lightRgb,
+      darkRgb,
+    },
+    cssVariables,
+    logo: logoObj,
+    primaryButton: primaryButtonObj,
+    navbarLinks: (docsJson.navbar?.links ?? []).map((link) => {
+      if (!link.label || !link.href) {
+        throw new Error(
+          `Naclac Error: every docs.json navbar.links entry needs "label" and "href". Fix the entry: ${JSON.stringify(link)}.`
+        );
+      }
+      return { label: link.label, href: link.href };
+    }),
+    anchors: docsJson.navigation?.global?.anchors ?? [],
+    footer: docsJson.footer,
+    icons: docsJson.icons,
+    styling: docsJson.styling,
+    contextual: docsJson.contextual,
+    customCss: readCustomCss(),
   };
+
   const flatPages: FlatPage[] = [];
 
   const tabs: NavTab[] = docsJson.navigation.tabs.map((tab) => ({
@@ -165,10 +434,9 @@ export function findGroupFirstPage(tabName: string, groupName: string): NavPage 
  * switching tabs swaps the entire sidebar tree, so paginating across tabs
  * would silently jump into an unrelated nav tree. */
 export function findAdjacentPages(slug: string[] | undefined): { prev?: FlatPage; next?: FlatPage } {
-  if (!slug || slug.length === 0) return {};
   const { flatPages } = build();
   const key = slugKey(slug);
-  const idx = flatPages.findIndex((p) => slugKey(p.slug) === key);
+  const idx = flatPages.findIndex((p) => p.id === key || slugKey(p.slug) === key);
   if (idx === -1) return {};
   const current = flatPages[idx];
   const prev = flatPages[idx - 1];
@@ -197,8 +465,8 @@ export function findTabForSlug(slug: string[] | undefined): NavTab | undefined {
 }
 
 export function findPageMeta(slug: string[] | undefined): FlatPage | undefined {
-  if (!slug || slug.length === 0) return undefined;
-  return build().byId.get(slugKey(slug));
+  const key = slugKey(slug);
+  return build().byId.get(key);
 }
 
 /** Route slug array -> absolute .mdx file path. Root ("/") special-cases to

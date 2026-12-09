@@ -2,7 +2,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import http from "node:http";
 import os from "node:os";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn, execSync } from "node:child_process";
 
@@ -25,13 +27,14 @@ Mintlify-compatible documentation engine & CLI
 \x1b[1mCOMMANDS\x1b[0m
   \x1b[32mdev\x1b[0m   [dir]   Start the local documentation development server (default)
   \x1b[32mbuild\x1b[0m [dir]   Build static HTML export for production hosting
+  \x1b[32mstart\x1b[0m         Serve the static export produced by "build" (default: ./out)
   \x1b[32minit\x1b[0m  [dir]   Initialize a new docs project with starter templates
 
 \x1b[1mOPTIONS\x1b[0m
   -p, --port <port>   Port to listen on (default: 3000)
   -H, --host <host>   Host to bind server to (default: localhost)
-  --no-open           Do not automatically open browser on dev start
-  --out <dir>         Output directory for static build (default: ./out)
+  --no-open           Do not automatically open browser on dev or start
+  --out <dir>         Static export directory: written by build, served by start (default: ./out)
   -v, --version       Display version
   -h, --help          Display this help message
 
@@ -39,14 +42,18 @@ Mintlify-compatible documentation engine & CLI
   $ naclac-docs dev
   $ naclac-docs dev ./docs --port 3001
   $ naclac-docs build ./docs --out ./public/docs
+  $ naclac-docs start --out ./public/docs
   $ naclac-docs init my-new-docs
 `);
 }
+
+const COMMANDS = ["dev", "build", "start", "init"];
 
 function parseCliArgs(argv) {
   const args = {
     command: "dev",
     targetDir: ".",
+    targetDirGiven: false,
     port: 3000,
     host: "localhost",
     open: true,
@@ -79,13 +86,23 @@ function parseCliArgs(argv) {
 
   if (positional.length > 0) {
     const first = positional[0].toLowerCase();
-    if (["dev", "build", "init"].includes(first)) {
+    if (COMMANDS.includes(first)) {
       args.command = first;
       if (positional.length > 1) {
         args.targetDir = positional[1];
+        args.targetDirGiven = true;
       }
-    } else {
+    } else if (
+      fs.existsSync(path.resolve(process.cwd(), positional[0])) &&
+      fs.statSync(path.resolve(process.cwd(), positional[0])).isDirectory()
+    ) {
       args.targetDir = positional[0];
+      args.targetDirGiven = true;
+    } else {
+      console.error(
+        `\x1b[31m[naclac-docs] Error:\x1b[0m "${positional[0]}" is neither a command (${COMMANDS.join(", ")}) nor an existing directory. Run "naclac-docs --help".`
+      );
+      process.exit(1);
     }
   }
 
@@ -123,65 +140,65 @@ function getEngineCacheDir() {
 }
 
 function installDependencies(cacheDir) {
+  console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Installing engine dependencies...`);
+
   const managers = [
     { name: "pnpm", cmd: "pnpm install --prod --node-linker=hoisted" },
-    { name: "yarn", cmd: "yarn install --production --ignore-engines" },
+    { name: "yarn", cmd: "yarn install --production" },
     { name: "npm", cmd: "npm install --omit=dev --no-audit --no-fund" },
   ];
 
-  const errors = [];
-
-  for (const { name, cmd } of managers) {
+  let success = false;
+  for (const mgr of managers) {
     try {
-      console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Installing engine dependencies with \x1b[36m${name}\x1b[0m...`);
-      execSync(cmd, {
+      console.log(`\x1b[90m‚Üí Trying ${mgr.name}...\x1b[0m`);
+      execSync(mgr.cmd, {
         cwd: cacheDir,
         stdio: "inherit",
         shell: true,
       });
-      console.log(`\x1b[32m? Documentation engine successfully prepared using ${name}!\x1b[0m\n`);
-      return;
-    } catch (err) {
-      console.warn(`\x1b[33m[naclac-docs] ${name} install failed or is not available. Trying fallback...\x1b[0m`);
-      errors.push({ name, error: err.message || String(err) });
+      success = true;
+      console.log(`\x1b[32m‚úì Documentation engine ready (installed with ${mgr.name})!\x1b[0m\n`);
+      break;
+    } catch {
+      console.log(`\x1b[33m‚ö† ${mgr.name} install failed or not found, trying next package manager...\x1b[0m`);
     }
   }
 
-  console.error(`
-\x1b[1m\x1b[31m??????????????????????????????????????????????????????????????????????\x1b[0m
-\x1b[1m\x1b[31m[naclac-docs] Fatal Error: Engine Installation Failed\x1b[0m
-\x1b[1m\x1b[31m??????????????????????????????????????????????????????????????????????\x1b[0m
-
-Could not install the documentation engine in:
-  \x1b[36m${cacheDir}\x1b[0m
-
-All attempted package managers failed:
-${errors.map((e) => `  ï \x1b[1m${e.name}\x1b[0m: ${e.error}`).join("\n")}
-
-\x1b[1mHow to resolve:\x1b[0m
-1. Verify you have an active internet connection.
-2. Ensure at least one package manager is installed:
-   ï pnpm (recommended): \x1b[36mnpm install -g pnpm\x1b[0m
-   ï npm: bundled with Node.js
-3. You can also manually navigate to the engine directory and run:
-   \x1b[36mcd ${cacheDir}\x1b[0m
-   \x1b[36mpnpm install --node-linker=hoisted\x1b[0m
-\x1b[1m\x1b[31m??????????????????????????????????????????????????????????????????????\x1b[0m
-`);
-  process.exit(1);
+  if (!success) {
+    console.error(`\n\x1b[31m[naclac-docs] Error:\x1b[0m Failed to install engine dependencies in:\n  ${cacheDir}\n\nTried pnpm, yarn, and npm, but all failed. Please check your internet connection or install pnpm/yarn/npm.\n`);
+    process.exit(1);
+  }
 }
 
-function ensureEngineInstalled() {
-  const cacheDir = getEngineCacheDir();
-  const nextBin = path.join(cacheDir, "node_modules", "next", "dist", "bin", "next");
+function syncDocsAssets(contentDir, engineDir) {
+  const publicDir = path.join(engineDir, "public");
+  fs.mkdirSync(publicDir, { recursive: true });
 
-  if (fs.existsSync(nextBin)) {
-    return cacheDir;
+  try {
+    const entries = fs.readdirSync(contentDir, { withFileTypes: true });
+    for (const entry of entries) {
+      const srcPath = path.join(contentDir, entry.name);
+      const destPath = path.join(publicDir, entry.name);
+
+      if (entry.isDirectory()) {
+        if (["logo", "images", "assets", "public", "static", "img"].includes(entry.name.toLowerCase())) {
+          copyDirectory(srcPath, destPath);
+        }
+      } else {
+        const ext = path.extname(entry.name).toLowerCase();
+        if ([".png", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".gif", ".css"].includes(ext)) {
+          fs.copyFileSync(srcPath, destPath);
+        }
+      }
+    }
+  } catch {
+    // Best-effort asset sync
   }
+}
 
-  console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Initializing documentation engine in ~/.naclac-docs/v${pkg.version} (one-time setup)...`);
-
-  fs.mkdirSync(cacheDir, { recursive: true });
+function syncEngineFiles(srcRoot, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
 
   const ignoreList = new Set([".git", ".next", "node_modules", "out"]);
   const itemsToCopy = [
@@ -198,8 +215,8 @@ function ensureEngineInstalled() {
   ];
 
   for (const item of itemsToCopy) {
-    const src = path.join(PACKAGE_ROOT, item);
-    const dest = path.join(cacheDir, item);
+    const src = path.join(srcRoot, item);
+    const dest = path.join(destDir, item);
     if (fs.existsSync(src)) {
       if (fs.statSync(src).isDirectory()) {
         copyDirectory(src, dest, ignoreList);
@@ -208,10 +225,50 @@ function ensureEngineInstalled() {
       }
     }
   }
+}
 
+function ensureEngineInstalled() {
+  const cacheDir = getEngineCacheDir();
+  const nextBin = path.join(cacheDir, "node_modules", "next", "dist", "bin", "next");
+
+  syncEngineFiles(PACKAGE_ROOT, cacheDir);
+
+  if (fs.existsSync(nextBin)) {
+    return cacheDir;
+  }
+
+  console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Initializing documentation engine in ~/.naclac-docs/v${pkg.version} (one-time setup)...`);
   installDependencies(cacheDir);
-
   return cacheDir;
+}
+
+function getProjectWorkspaceDir(contentDir) {
+  const hash = crypto.createHash("md5").update(path.resolve(contentDir)).digest("hex").slice(0, 8);
+  const baseName = path.basename(contentDir).replace(/[^a-zA-Z0-9_-]/g, "") || "docs";
+  return path.join(os.homedir(), ".naclac-docs", `v${pkg.version}`, "workspaces", `${baseName}-${hash}`);
+}
+
+function ensureProjectWorkspace(contentDir) {
+  const masterEngineDir = ensureEngineInstalled();
+  const workspaceDir = getProjectWorkspaceDir(contentDir);
+  fs.mkdirSync(workspaceDir, { recursive: true });
+
+  const masterNodeModules = path.join(masterEngineDir, "node_modules");
+  const workspaceNodeModules = path.join(workspaceDir, "node_modules");
+
+  if (!fs.existsSync(workspaceNodeModules)) {
+    try {
+      const symlinkType = process.platform === "win32" ? "junction" : "dir";
+      fs.symlinkSync(masterNodeModules, workspaceNodeModules, symlinkType);
+    } catch {
+      return masterEngineDir;
+    }
+  }
+
+  syncEngineFiles(PACKAGE_ROOT, workspaceDir);
+  syncDocsAssets(contentDir, workspaceDir);
+
+  return workspaceDir;
 }
 
 function resolveContentDir(targetDir) {
@@ -317,13 +374,13 @@ Follow these simple steps:
   fs.writeFileSync(path.join(resolved, "quickstart.mdx"), starterQuickstartMdx, "utf-8");
 
   console.log(`
-\x1b[32m? Created starter documentation in:\x1b[0m
+\x1b[32m‚úì Created starter documentation in:\x1b[0m
   ${resolved}
 
 \x1b[1mFiles created:\x1b[0m
-  ï docs.json
-  ï introduction.mdx
-  ï quickstart.mdx
+  ‚Ä¢ docs.json
+  ‚Ä¢ introduction.mdx
+  ‚Ä¢ quickstart.mdx
 
 \x1b[1mTo start preview:\x1b[0m
   $ naclac-docs dev ${targetDir !== "." ? targetDir : ""}
@@ -332,7 +389,7 @@ Follow these simple steps:
 
 function runDev(args) {
   const contentDir = resolveContentDir(args.targetDir);
-  const engineDir = ensureEngineInstalled();
+  const engineDir = ensureProjectWorkspace(contentDir);
   const nextBin = path.join(engineDir, "node_modules", "next", "dist", "bin", "next");
 
   console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Loading documentation from: \x1b[36m${contentDir}\x1b[0m`);
@@ -363,7 +420,7 @@ function runDev(args) {
 
 function runBuild(args) {
   const contentDir = resolveContentDir(args.targetDir);
-  const engineDir = ensureEngineInstalled();
+  const engineDir = ensureProjectWorkspace(contentDir);
   const nextBin = path.join(engineDir, "node_modules", "next", "dist", "bin", "next");
   const outputDir = path.resolve(process.cwd(), args.out);
 
@@ -390,12 +447,125 @@ function runBuild(args) {
     const exportOut = path.join(engineDir, "out");
     if (fs.existsSync(exportOut)) {
       copyDirectory(exportOut, outputDir);
-      console.log(`\n\x1b[32m? Static documentation export complete!\x1b[0m`);
-      console.log(`?? Export directory: \x1b[36m${outputDir}\x1b[0m\n`);
+      console.log(`\n\x1b[32m‚úì Static documentation export complete!\x1b[0m`);
+      console.log(`üìÅ Export directory: \x1b[36m${outputDir}\x1b[0m\n`);
     } else {
-      console.log(`\n\x1b[32m? Documentation build complete!\x1b[0m\n`);
+      console.log(`\n\x1b[32m‚úì Documentation build complete!\x1b[0m\n`);
     }
     process.exit(0);
+  });
+}
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".map": "application/json; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+};
+
+function isFile(filePath) {
+  return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+}
+
+/**
+ * Maps a request pathname to a file inside the static export root, or null
+ * when nothing matches. Tries the exact file, then `<path>.html`, then
+ * `<path>/index.html`. A result outside `root` is never returned.
+ */
+function resolveExportFile(root, pathname) {
+  const relative = pathname.replace(/^\/+/, "");
+  const base = path.resolve(root, relative);
+  if (base !== root && !base.startsWith(root + path.sep)) return null;
+  const isRoot = relative === "";
+  const candidates = [
+    isRoot ? null : base,
+    isRoot ? null : `${base}.html`,
+    path.join(base, "index.html"),
+  ];
+  for (const candidate of candidates) {
+    if (candidate && isFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+function runStart(args) {
+  if (args.targetDirGiven) {
+    console.error(
+      `\x1b[31m[naclac-docs] Error:\x1b[0m "start" serves the export directory given by --out (default ./out), not a docs directory. Use: naclac-docs start --out <dir>`
+    );
+    process.exit(1);
+  }
+
+  const root = path.resolve(process.cwd(), args.out);
+  if (!isFile(path.join(root, "index.html"))) {
+    console.error(
+      `\x1b[31m[naclac-docs] Error:\x1b[0m No static export found in ${root}. Run "naclac-docs build <dir>" first, or pass the export directory with --out.`
+    );
+    process.exit(1);
+  }
+
+  const notFoundPage = path.join(root, "404.html");
+
+  const server = http.createServer((req, res) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET, HEAD" });
+      res.end();
+      return;
+    }
+
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    } catch {
+      res.writeHead(400);
+      res.end("Bad request");
+      return;
+    }
+
+    const file = resolveExportFile(root, pathname);
+    const status = file ? 200 : 404;
+    const target = file ?? (isFile(notFoundPage) ? notFoundPage : null);
+    if (!target) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not found");
+      return;
+    }
+
+    const type = MIME_TYPES[path.extname(target).toLowerCase()] ?? "application/octet-stream";
+    res.writeHead(status, { "Content-Type": type });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    fs.createReadStream(target).pipe(res);
+  });
+
+  server.on("error", (err) => {
+    console.error(
+      `\x1b[31m[naclac-docs] Error:\x1b[0m Could not listen on ${args.host}:${args.port} (${err.code ?? err.message}). Choose another port with --port.`
+    );
+    process.exit(1);
+  });
+
+  server.listen(args.port, args.host, () => {
+    const url = `http://${args.host}:${args.port}`;
+    console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Serving static export from: \x1b[36m${root}\x1b[0m`);
+    console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Production server at: \x1b[32m${url}\x1b[0m\n`);
+    if (args.open) openBrowser(url);
   });
 }
 
@@ -407,6 +577,9 @@ switch (args.command) {
     break;
   case "build":
     runBuild(args);
+    break;
+  case "start":
+    runStart(args);
     break;
   case "dev":
   default:

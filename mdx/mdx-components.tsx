@@ -12,16 +12,21 @@ import {
   Accordion,
   Card,
   CodeBlock,
+  CodeGroup as MintlifyCodeGroup,
   Columns,
   Note,
   Steps as MintlifySteps,
   Tabs,
   Tip,
   Warning,
+  Info,
 } from "@mintlify/components";
 import { CodeBlockScroll } from "@/components/code-block-scroll";
+import { parseFenceMeta } from "./fence-meta";
 
-export { Accordion, Card, Columns, Note, Tabs, Tip, Warning };
+export { Accordion, Card, Columns, Note, Tabs, Tip, Warning, Info };
+
+export const Check = Tip;
 
 
 // Static sub-properties (Accordion.Group, Steps.Item, Tabs.Item) must be
@@ -88,9 +93,14 @@ function makeHeading(Tag: "h2" | "h3") {
 export const H2 = makeHeading("h2");
 export const H3 = makeHeading("h3");
 
+function codeBlockText(children: ReactNode): string {
+  return String(children ?? "").replace(/\n$/, "");
+}
+
 type CodeElementProps = {
   className?: string;
   children?: ReactNode;
+  meta?: string;
 };
 
 /**
@@ -110,13 +120,51 @@ export function Pre({ children }: { children?: ReactNode }) {
   }
 
   const match = /language-(\w+)/.exec(codeElement.props.className ?? "");
-  const language = match?.[1];
-  const rawCode = String(codeElement.props.children ?? "").replace(/\n$/, "");
+  const language = match?.[1] ?? "text";
+  const rawCode = codeBlockText(codeElement.props.children);
 
   return (
     <CodeBlockScroll>
-      <CodeBlock language={language}>{rawCode}</CodeBlock>
+      <CodeBlock language={language} {...parseFenceMeta(codeElement.props.meta)}>
+        {rawCode}
+      </CodeBlock>
     </CodeBlockScroll>
   );
+}
+
+/**
+ * Tabbed code blocks. Every child must be a fenced code block whose fence
+ * meta is the tab label (```rust Anchor); anything else throws, since an
+ * unlabeled tab cannot be rendered.
+ */
+export function CodeGroup({ children }: { children?: ReactNode }) {
+  const blocks = Children.toArray(children)
+    .filter(isValidElement)
+    .map((child) => {
+      const pre = child as ReactElement<{ children?: ReactNode }>;
+      const code = isValidElement<CodeElementProps>(pre.props.children)
+        ? pre.props.children
+        : null;
+      if (!code) {
+        throw new Error(
+          "Naclac Error: <CodeGroup> children must be fenced code blocks. Remove other elements from the group."
+        );
+      }
+      const meta = parseFenceMeta(code.props.meta);
+      if (!meta.filename) {
+        throw new Error(
+          "Naclac Error: a code block inside <CodeGroup> has no tab label. Add it after the language, e.g. ```rust Anchor."
+        );
+      }
+      const language = /language-(\w+)/.exec(code.props.className ?? "")?.[1] ?? "text";
+      const rawCode = codeBlockText(code.props.children);
+      return (
+        <CodeBlock key={meta.filename} language={language} {...meta}>
+          {rawCode}
+        </CodeBlock>
+      );
+    });
+
+  return <MintlifyCodeGroup>{blocks}</MintlifyCodeGroup>;
 }
 

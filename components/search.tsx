@@ -47,10 +47,12 @@ export function Search({
   pages,
   open: controlledOpen,
   onOpenChange,
+  hideTrigger = false,
 }: {
   pages: FlatPage[];
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -150,6 +152,7 @@ export function Search({
 
   return (
     <>
+      {!hideTrigger && (
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -180,6 +183,7 @@ export function Search({
           Ctrl K
         </span>
       </button>
+      )}
 
       {mounted && open && createPortal(
         <div
@@ -190,12 +194,12 @@ export function Search({
             role="dialog"
             aria-modal="true"
             aria-label="Search documentation"
-            className="w-full max-w-[620px] overflow-hidden rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[#0e0d0f] shadow-2xl ring-1 ring-black/5 dark:ring-white/5 flex flex-col animate-fade-in-up"
+            className="w-full max-w-[620px] overflow-hidden rounded-2xl border border-gray-200/80 dark:border-white/10 bg-white dark:bg-[rgb(var(--background-dark))] shadow-2xl ring-1 ring-black/5 dark:ring-white/5 flex flex-col animate-fade-in-up"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Search Input Container */}
             <div className="p-2 sm:p-2.5 relative z-10 border-b border-gray-100 dark:border-white/5">
-              <div className="relative h-12 flex items-center px-3.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.04] transition-all focus-within:border-gray-400/80 dark:focus-within:border-white/20 focus-within:bg-white dark:focus-within:bg-[#121113]">
+              <div className="relative h-12 flex items-center px-3.5 rounded-xl border border-gray-200/80 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.04] transition-all focus-within:border-gray-400/80 dark:focus-within:border-white/20 focus-within:bg-white dark:focus-within:bg-white/[0.08]">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   width="18"

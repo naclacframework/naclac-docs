@@ -2,14 +2,19 @@ import fs from "node:fs";
 import { cache, type ComponentProps, type ReactElement } from "react";
 import { evaluate } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import rehypeSlug from "rehype-slug";
+import rehypeKatex from "rehype-katex";
+import rehypeCodeMeta from "@/mdx/rehype-code-meta";
 import {
   Accordion,
   AccordionGroup,
   Card,
+  CodeGroup,
   Columns,
   H2,
   H3,
+  Info,
   Note,
   Pre,
   StepItem,
@@ -18,26 +23,25 @@ import {
   TabItem,
   Tip,
   Warning,
+  Check,
 } from "@/mdx/mdx-components";
-import { slugToFile } from "./nav";
+import { slugToFile, getSiteConfig } from "./nav";
 
-// Card's own <a> wrapper has no `not-prose`, so the outer article's `prose`
-// class (needed for plain markdown text) leaks its default anchor
-// underline onto card titles/descriptions. `not-prose` on an ancestor
-// fully excludes Typography's selectors from matching descendants, which
-// is the plugin's own intended escape hatch for exactly this case.
-function CardGroup(props: ComponentProps<typeof Columns>) {
+function CardGroup({ className, ...props }: ComponentProps<typeof Columns>) {
   return (
-    <div className="not-prose">
-      <Columns {...props} />
-    </div>
+    <Columns
+      {...props}
+      className={
+        "card-group gap-y-0 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))]!" + (className ? ` ${className}` : "")
+      }
+    />
   );
 }
 
 function Table(props: ComponentProps<"table">) {
   return (
     <div className="table-scroll-container my-6 w-full max-w-full overflow-x-auto [overscroll-behavior-x:contain] [overscroll-behavior-y:auto] touch-pan-x touch-pan-y">
-      <table {...props} className="w-full min-w-full text-left border-collapse" />
+      <table {...props} />
     </div>
   );
 }
@@ -52,13 +56,17 @@ const mdxComponents: NonNullable<Parameters<typeof evaluate>[0]["components"]> =
   AccordionGroup,
   Card,
   CardGroup,
+  CodeGroup,
+  Columns: CardGroup,
   Steps,
   Step: StepItem,
   Tabs,
   Tab: TabItem,
   Note,
+  Info,
   Tip,
   Warning,
+  Check,
   pre: Pre,
   h2: H2,
   h3: H3,
@@ -91,14 +99,21 @@ export const loadPage = cache(
       return null;
     }
 
+    const site = getSiteConfig();
+    const iconLib = site.icons?.library ?? "fontawesome";
+    const components = {
+      ...mdxComponents,
+      Card: (props: any) => <Card iconLibrary={iconLib} {...props} />,
+    };
+
     const { content, frontmatter } = await evaluate({
       source,
-      components: mdxComponents,
+      components,
       options: {
         parseFrontmatter: true,
         mdxOptions: {
-          remarkPlugins: [remarkGfm],
-          rehypePlugins: [rehypeSlug],
+          remarkPlugins: [remarkGfm, remarkMath],
+          rehypePlugins: [rehypeSlug, rehypeKatex, rehypeCodeMeta],
         },
       },
     });
