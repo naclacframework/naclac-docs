@@ -625,11 +625,21 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
 :root[data-docs-theme="mint"] .prose :is(td, th) > code:not(pre *) {
   font-size: 12px;
 }
-:root[data-docs-theme="mint"] .prose .table-scroll-container {
+:root[data-docs-theme="mint"] .prose .mint-table {
+  position: relative;
   width: calc(100% + 40px);
   max-width: none;
   margin: 1em -20px;
-  padding: 1em 20px;
+  padding: 1em 0;
+}
+:root[data-docs-theme="mint"] .prose .mint-table > div:first-child {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0 20px;
+  scrollbar-width: none;
+}
+:root[data-docs-theme="mint"] .prose .mint-table > div:first-child::-webkit-scrollbar {
+  display: none;
 }
 .anchor-link {
   box-sizing: content-box;

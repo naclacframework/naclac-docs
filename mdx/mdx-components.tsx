@@ -1,6 +1,15 @@
 "use client";
 
-import { Children, type ComponentProps } from "react";
+import {
+  Children,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import {
   Accordion,
   Card,
@@ -67,6 +76,95 @@ function makeHeading(Tag: "h2" | "h3") {
 
 export const H2 = makeHeading("h2");
 export const H3 = makeHeading("h3");
+
+type ScrollThumb = { left: number; width: number };
+
+/**
+ * Horizontally scrollable table for the `mint` theme. The native scrollbar
+ * is hidden so it adds no height; a thin overlay bar with a draggable thumb
+ * appears while hovering or scrolling a table wider than its container.
+ */
+export function MintTable({ children }: { children: ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ startX: number; startScroll: number } | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [thumb, setThumb] = useState<ScrollThumb | null>(null);
+  const [scrolling, setScrolling] = useState(false);
+
+  const update = useCallback(() => {
+    const el = viewport.current;
+    if (!el) return;
+    if (el.scrollWidth <= el.clientWidth + 1) {
+      setThumb(null);
+      return;
+    }
+    setThumb({
+      left: (el.scrollLeft / el.scrollWidth) * 100,
+      width: (el.clientWidth / el.scrollWidth) * 100,
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const onScroll = () => {
+      update();
+      setScrolling(true);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+      hideTimer.current = setTimeout(() => setScrolling(false), 900);
+    };
+    update();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, [update]);
+
+  function onThumbDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const el = viewport.current;
+    if (!el) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { startX: event.clientX, startScroll: el.scrollLeft };
+  }
+
+  function onThumbMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const el = viewport.current;
+    const trackEl = track.current;
+    if (!drag.current || !el || !trackEl) return;
+    const trackWidth = trackEl.getBoundingClientRect().width;
+    el.scrollLeft = drag.current.startScroll + ((event.clientX - drag.current.startX) / trackWidth) * el.scrollWidth;
+  }
+
+  return (
+    <div className="mint-table group/table">
+      <div ref={viewport}>{children}</div>
+      {thumb && (
+        <div
+          ref={track}
+          aria-hidden="true"
+          className={
+            "mint-table-track absolute bottom-1 left-4 right-4 h-1 rounded-full bg-neutral-50 dark:bg-neutral-800 transition-opacity group-hover/table:opacity-100 " +
+            (scrolling ? "opacity-100" : "opacity-0")
+          }
+        >
+          <div
+            onPointerDown={onThumbDown}
+            onPointerMove={onThumbMove}
+            onPointerUp={() => (drag.current = null)}
+            className="absolute inset-y-0 cursor-grab rounded-full bg-neutral-300 hover:bg-neutral-400 active:cursor-grabbing dark:bg-neutral-600 dark:hover:bg-neutral-500"
+            style={{ left: `${thumb.left}%`, width: `${thumb.width}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export type CodeBlockData = {
   language: string;

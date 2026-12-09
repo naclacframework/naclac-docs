@@ -353,9 +353,25 @@ code-block and card-margin fixes confirmed live (no bare `<pre>` left).
 - NOTE: Vercel dependency is `#main`; the redeploy did pick up new commits
   (build cache did not pin the old git dependency).
 
+## Sweep 4 (after table padding deploy)
+
+- migrating-from-anchor and pod-types now OK (padding fix confirmed). Still
+  differing: account-constraints −7, runtimes +8, account-layout +9,
+  cli/commands −22, naclac-toml −7, prelude −4, account-space −6, and
+  type-mapping flipped to +54.
+- type-mapping cause: wide tables scroll sideways and the native
+  scrollbar adds ~10 px per table (6 tables ≈ +54). Hosted hides the
+  native scrollbar and overlays a 4px track/thumb (visible on hover/scroll).
+  New `MintTable` (client, `mdx/mdx-components.tsx`) + `.mint-table` CSS:
+  hidden native scrollbar, overlay track with draggable thumb; `Table` in
+  `content/mdx-loader.tsx` uses it only for theme `mint`.
+- Next: re-run sweep; investigate account-constraints / runtimes /
+  account-layout / cli/commands / naclac-toml / prelude / account-space
+  (first diverging elements are tables).
+
 ## In progress
 
-- Push the table padding fix, redeploy, re-run sweep, then light-mode,
+- Push the overlay-scrollbar table, redeploy, re-run sweep, then light-mode,
   tablet and phone passes.
 
 ## Next steps

@@ -15,6 +15,7 @@ import {
   H2,
   H3,
   Info,
+  MintTable,
   Note,
   StepItem,
   Steps,
@@ -39,6 +40,13 @@ function CardGroup({ className, ...props }: ComponentProps<typeof Columns>) {
 }
 
 function Table(props: ComponentProps<"table">) {
+  if (getSiteConfig().theme === "mint") {
+    return (
+      <MintTable>
+        <table {...props} />
+      </MintTable>
+    );
+  }
   return (
     <div className="table-scroll-container my-6 w-full max-w-full overflow-x-auto [overscroll-behavior-x:contain] [overscroll-behavior-y:auto] touch-pan-x touch-pan-y">
       <table {...props} />
