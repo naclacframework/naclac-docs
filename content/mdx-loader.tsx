@@ -11,13 +11,11 @@ import {
   Accordion,
   AccordionGroup,
   Card,
-  CodeGroup,
   Columns,
   H2,
   H3,
   Info,
   Note,
-  Pre,
   StepItem,
   Steps,
   Tabs,
@@ -26,6 +24,7 @@ import {
   Warning,
   Check,
 } from "@/mdx/mdx-components";
+import { CodeGroup, Pre } from "@/mdx/code-blocks";
 import { slugToFile, getSiteConfig } from "./nav";
 
 function CardGroup({ className, ...props }: ComponentProps<typeof Columns>) {

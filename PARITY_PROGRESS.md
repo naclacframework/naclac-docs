@@ -308,10 +308,36 @@ Known, intentionally different: search bar wider (no "Ask Assistant").
   height differences even with identical text after normalisation → likely
   the same causes above; re-check after deploy.
 
+## Sweep 2 (after the table/container/heading/quotes deploy)
+
+All 47 pages measured: 34 within 3 px of hosted, 13 differing. Causes found:
+- BUG (all themes, latent): code blocks rendered as a bare `<pre>` with no
+  frame on some pages (`/guides/on-chain-metadata` Trim block,
+  `/concepts/events` event_cpi block, …). `Pre` was a client component that
+  checked `isValidElement(children)`; Next streams some `children` as lazy
+  RSC chunks (`$L33`) depending on payload layout, so the check failed and it
+  fell back to `<pre>`. Fix: new server module `mdx/code-blocks.tsx`
+  (`Pre`, `CodeGroup`) reads language/text/meta where the element tree is
+  complete and passes plain data to client `CodeBlockView` /
+  `CodeGroupView` in `mdx-components.tsx`. `Steps` no longer filters
+  children with `isValidElement` (it silently dropped lazy children).
+- Table cell inline code: `font-size: 12px` exactly (0.857em computed
+  11.998px; a 0.002px difference changed wrapping of long tokens in 150px
+  cells → rows ±20px, e.g. pod-types, runtimes, type-mapping,
+  account-layout).
+- Card grid: first card lost its `my-2` top margin (Typography zeroes
+  `.prose > :first-child`) → `.card-group > .card { margin-block: .5rem }`
+  (`/examples` 16 px).
+- Known/unfixed: icon CDN path differs (`/v7.1.0/regular/x.svg` vs hosted
+  `/fontawesome/v7.2.0/regular/x.svg`; both exist, glyphs equal); hosted
+  `columns` has `dark:prose-dark`; hosted cards are `div role=link`, ours
+  `a`. Icons come from Mintlify's CDN (privacy/reuse concern, pending).
+- Still to check after deploy: events (−50), type-mapping (−46),
+  pod-types, on-chain-metadata (bare pre), remaining pages with diff.
+
 ## In progress
 
-- Push, redeploy, re-run sweep for pages 0–27, then pages 28–47 and the
-  light-mode/tablet/phone passes.
+- Push, redeploy, re-run sweep, then light-mode/tablet/phone passes.
 
 ## Next steps
 

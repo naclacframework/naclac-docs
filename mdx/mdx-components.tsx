@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Children,
-  isValidElement,
-  type ComponentProps,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { Children, type ComponentProps } from "react";
 import {
   Accordion,
   Card,
@@ -21,7 +15,7 @@ import {
   Info,
 } from "@mintlify/components";
 import { CodeBlockScroll } from "@/components/code-block-scroll";
-import { parseFenceMeta } from "./fence-meta";
+import type { FenceMeta } from "./fence-meta";
 
 export { Accordion, Card, Columns, Note, Tabs, Tip, Warning, Info };
 
@@ -44,7 +38,9 @@ export const TabItem = Tabs.Item;
  * here works around the upstream gap.
  */
 export function Steps({ children, ...props }: ComponentProps<typeof MintlifySteps>) {
-  const filtered = Children.toArray(children).filter(isValidElement);
+  const filtered = Children.toArray(children).filter(
+    (child) => !(typeof child === "string" && child.trim() === "")
+  );
   return <MintlifySteps {...props}>{filtered as ComponentProps<typeof MintlifySteps>["children"]}</MintlifySteps>;
 }
 
@@ -72,82 +68,31 @@ function makeHeading(Tag: "h2" | "h3") {
 export const H2 = makeHeading("h2");
 export const H3 = makeHeading("h3");
 
-function codeBlockText(children: ReactNode): string {
-  return String(children ?? "").replace(/\n$/, "");
-}
-
-function fenceLanguage(className: string | undefined): string {
-  const language = /language-(\w+)/.exec(className ?? "")?.[1];
-  return !language || language === "text" ? "plaintext" : language;
-}
-
-type CodeElementProps = {
-  className?: string;
-  children?: ReactNode;
-  meta?: string;
+export type CodeBlockData = {
+  language: string;
+  code: string;
+  meta: FenceMeta;
 };
 
-/**
- * Plain fenced code blocks compile to <pre><code className="language-xxx">,
- * not a <CodeBlock> tag. Bridges that to @mintlify/components' CodeBlock,
- * which does its own syntax highlighting internally (raw code + a language
- * string in) — mirroring what CodeGroup's own source does for the same
- * reason.
- */
-export function Pre({ children }: { children?: ReactNode }) {
-  const codeElement = isValidElement<CodeElementProps>(children)
-    ? (children as ReactElement<CodeElementProps>)
-    : null;
-
-  if (!codeElement) {
-    return <pre>{children}</pre>;
-  }
-
-  const language = fenceLanguage(codeElement.props.className);
-  const rawCode = codeBlockText(codeElement.props.children);
-
+export function CodeBlockView({ language, code, meta }: CodeBlockData) {
   return (
     <CodeBlockScroll>
-      <CodeBlock language={language} {...parseFenceMeta(codeElement.props.meta)}>
-        {rawCode}
+      <CodeBlock language={language} {...meta}>
+        {code}
       </CodeBlock>
     </CodeBlockScroll>
   );
 }
 
-/**
- * Tabbed code blocks. Every child must be a fenced code block whose fence
- * meta is the tab label (```rust Anchor); anything else throws, since an
- * unlabeled tab cannot be rendered.
- */
-export function CodeGroup({ children }: { children?: ReactNode }) {
-  const blocks = Children.toArray(children)
-    .filter(isValidElement)
-    .map((child) => {
-      const pre = child as ReactElement<{ children?: ReactNode }>;
-      const code = isValidElement<CodeElementProps>(pre.props.children)
-        ? pre.props.children
-        : null;
-      if (!code) {
-        throw new Error(
-          "Naclac Error: <CodeGroup> children must be fenced code blocks. Remove other elements from the group."
-        );
-      }
-      const meta = parseFenceMeta(code.props.meta);
-      if (!meta.filename) {
-        throw new Error(
-          "Naclac Error: a code block inside <CodeGroup> has no tab label. Add it after the language, e.g. ```rust Anchor."
-        );
-      }
-      const language = fenceLanguage(code.props.className);
-      const rawCode = codeBlockText(code.props.children);
-      return (
-        <CodeBlock key={meta.filename} language={language} {...meta}>
-          {rawCode}
+export function CodeGroupView({ blocks }: { blocks: CodeBlockData[] }) {
+  return (
+    <MintlifyCodeGroup>
+      {blocks.map((block) => (
+        <CodeBlock key={block.meta.filename} language={block.language} {...block.meta}>
+          {block.code}
         </CodeBlock>
-      );
-    });
-
-  return <MintlifyCodeGroup>{blocks}</MintlifyCodeGroup>;
+      ))}
+    </MintlifyCodeGroup>
+  );
 }
 

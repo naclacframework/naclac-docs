@@ -539,6 +539,10 @@ a.card,
 a.card :is([data-component-part="card-title"], [data-component-part="card-content"]) {
   text-decoration: none;
 }
+.card-group > .card {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
 [data-component-part="card-icon"] > svg {
   display: block;
 }
@@ -619,7 +623,7 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   margin-bottom: 0;
 }
 :root[data-docs-theme="mint"] .prose :is(td, th) > code:not(pre *) {
-  font-size: 0.857em;
+  font-size: 12px;
 }
 :root[data-docs-theme="mint"] .prose .table-scroll-container {
   width: calc(100% + 40px);
