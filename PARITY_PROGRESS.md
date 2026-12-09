@@ -276,10 +276,42 @@ Known, intentionally different: search bar wider (no "Ask Assistant").
   (hidden); ours renders only the active tab (package behaviour). No visual
   difference; affects text search of inactive tabs.
 
+## Live-vs-hosted sweep (2026-12-09, `docs-mint-bice.vercel.app`)
+
+- Method: per page, top-level `#content` children (y, height), page height,
+  footer; text compare (`innerText`); block text compare. Measure only after
+  `document.fonts.ready` + 2.5 s, in a visible window (hidden windows time
+  out). Pages 0–27 of the list done (46 left: 28–47 not yet measured).
+- Code blocks: 7/7 pages identical to hosted after `plaintext` fix.
+- Fixed (all in source, need push + redeploy to verify):
+  - Table cell inline code was 12.25px (specificity tie between the cell rule
+    and the general inline-code rule); hosted 12px. +1px per row with code →
+    affected every table page (migrating +28, optional-accounts +21,
+    runtimes +9, errors +7, account-constraints +6, …).
+  - `#content` is now `@container/columns-container` (hosted): independent
+    formatting context → last list item's bottom margin stays inside (the
+    −5…−8px pages: quickstart, escrow, launchpad, pdas, dynamic-fields,
+    safety-model) and Columns container queries work.
+  - Heading link: was a `<button>` containing a literal "#" (visible in
+    copied text/screen readers/search). Now an empty
+    `<a class="anchor-link">` + CSS icon, like hosted; headings are `flex`.
+    All themes (swiv/sequoia: hover affordance changes from "#" to the
+    link icon, matching hosted Mintlify).
+  - Typographic quotes: hosted turns `'` into `’` in prose. Added
+    `remark-smartypants` 3.1.0 (quotes only; dashes/ellipses off). After
+    deploy, re-run the text compare to see if hosted also converts `--`,
+    `...`, or double quotes.
+- Known leftovers: package's hidden "Copy" tooltip text inside every code
+  block's copy button appears in `innerText` (hosted has none); hosted keeps
+  inactive CodeGroup tabs in the DOM.
+- Content drift: hosted pages `/concepts/events`, `/zero-copy/*` etc. show
+  height differences even with identical text after normalisation → likely
+  the same causes above; re-check after deploy.
+
 ## In progress
 
-- Push the `plaintext` fix, redeploy, re-run the 7-page code-text compare on
-  the live site, then continue the per-page sweep from `/installation`.
+- Push, redeploy, re-run sweep for pages 0–27, then pages 28–47 and the
+  light-mode/tablet/phone passes.
 
 ## Next steps
 

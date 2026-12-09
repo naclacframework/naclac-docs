@@ -52,7 +52,7 @@ export function MintContent({ children }: { children: ReactNode }) {
   return (
     <div
       id="content"
-      className="mdx-content relative mt-8 prose prose-gray dark:prose-invert [contain:inline-size] isolate mb-14"
+      className="mdx-content @container/columns-container relative mt-8 prose prose-gray dark:prose-invert [contain:inline-size] isolate empty:hidden mb-14"
     >
       {children}
     </div>

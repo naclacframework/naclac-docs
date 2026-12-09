@@ -3,6 +3,7 @@ import { cache, type ComponentProps, type ReactElement } from "react";
 import { evaluate } from "next-mdx-remote-client/rsc";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import remarkSmartypants from "remark-smartypants";
 import rehypeSlug from "rehype-slug";
 import rehypeKatex from "rehype-katex";
 import rehypeCodeMeta from "@/mdx/rehype-code-meta";
@@ -112,7 +113,11 @@ export const loadPage = cache(
       options: {
         parseFrontmatter: true,
         mdxOptions: {
-          remarkPlugins: [remarkGfm, remarkMath],
+          remarkPlugins: [
+            remarkGfm,
+            remarkMath,
+            [remarkSmartypants, { dashes: false, ellipses: false, backticks: false }],
+          ],
           rehypePlugins: [rehypeSlug, rehypeKatex, rehypeCodeMeta],
         },
       },

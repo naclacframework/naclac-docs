@@ -3,7 +3,6 @@
 import {
   Children,
   isValidElement,
-  useState,
   type ComponentProps,
   type ReactElement,
   type ReactNode,
@@ -49,7 +48,7 @@ export function Steps({ children, ...props }: ComponentProps<typeof MintlifyStep
   return <MintlifySteps {...props}>{filtered as ComponentProps<typeof MintlifySteps>["children"]}</MintlifySteps>;
 }
 
-/** Hover-reveal copy-link icon next to section headings — ids come from
+/** Section heading with a hover-revealed link to itself — ids come from
  * rehype-slug, already wired into the MDX pipeline. */
 function makeHeading(Tag: "h2" | "h3") {
   return function Heading({
@@ -57,34 +56,14 @@ function makeHeading(Tag: "h2" | "h3") {
     children,
     ...props
   }: ComponentProps<"h2">) {
-    const [copied, setCopied] = useState(false);
-
-    async function copyLink() {
-      if (!id) return;
-      const url = `${window.location.origin}${window.location.pathname}#${id}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        window.location.hash = id;
-        setTimeout(() => setCopied(false), 1500);
-      } catch {
-        window.location.hash = id;
-      }
-    }
+    const label = Children.toArray(children)
+      .map((child) => (typeof child === "string" ? child : ""))
+      .join("");
 
     return (
-      <Tag id={id} className="group scroll-mt-24" {...props}>
-        {children}
-        {id && (
-          <button
-            type="button"
-            onClick={copyLink}
-            aria-label="Copy link to section"
-            className="ml-2 align-middle text-gray-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-primary dark:text-gray-600 dark:hover:text-primary-light"
-          >
-            {copied ? "✓" : "#"}
-          </button>
-        )}
+      <Tag id={id} className="group scroll-mt-24 flex whitespace-pre-wrap" {...props}>
+        {id && <a href={`#${id}`} className="anchor-link" aria-label={`Navigate to header: ${label}`} />}
+        <span>{children}</span>
       </Tag>
     );
   };
