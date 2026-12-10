@@ -583,30 +583,30 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   --tw-prose-links: rgb(var(--gray-50));
   --tw-prose-code: rgb(var(--gray-200));
 }
-:root[data-docs-theme="mint"] .prose :is(h1, h2, h3, h4)[id]:not(:where(.not-prose, .not-prose *)) {
+:where(:root[data-docs-theme="mint"]) .prose :is(h1, h2, h3, h4):where([id]):not(:where(.not-prose, .not-prose *)) {
   color: var(--tw-prose-headings);
   font-weight: 600;
 }
-:root[data-docs-theme="mint"] .prose h2[id]:not(:where(.not-prose, .not-prose *)) {
+:where(:root[data-docs-theme="mint"]) .prose h2:where([id]):not(:where(.not-prose, .not-prose *)) {
   font-size: 1.5rem;
   line-height: 1.3333;
   letter-spacing: -0.025em;
   margin-top: 1.5em;
   margin-bottom: 0.75em;
 }
-:root[data-docs-theme="mint"] .prose h3[id]:not(:where(.not-prose, .not-prose *)) {
+:where(:root[data-docs-theme="mint"]) .prose h3:where([id]):not(:where(.not-prose, .not-prose *)) {
   font-size: 1.25rem;
   line-height: 1.4;
   letter-spacing: -0.025em;
   margin-top: 1.6em;
   margin-bottom: 0.7em;
 }
-:root[data-docs-theme="mint"] .prose h4[id]:not(:where(.not-prose, .not-prose *)) {
+:where(:root[data-docs-theme="mint"]) .prose h4:where([id]):not(:where(.not-prose, .not-prose *)) {
   font-size: 1.125em;
   margin-top: 1.6em;
   margin-bottom: 0.6em;
 }
-:root.dark[data-docs-theme="mint"] .prose h3[id]:not(:where(.not-prose, .not-prose *)) {
+:where(:root.dark[data-docs-theme="mint"]) .prose h3:where([id]):not(:where(.not-prose, .not-prose *)) {
   color: rgb(var(--gray-50));
 }
 :root[data-docs-theme="mint"] .prose p:not(:where(.not-prose, .not-prose *, [class])) {
@@ -622,7 +622,7 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
 :root[data-docs-theme="mint"] .prose > :last-child:not([class]) {
   margin-bottom: 0;
 }
-:root[data-docs-theme="mint"] .prose :is(td, th) > code:not(pre *) {
+:root[data-docs-theme="mint"] .prose td > code:not(pre *) {
   font-size: 12px;
 }
 :root[data-docs-theme="mint"] .prose .mint-table {
@@ -702,28 +702,28 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
 :root.dark .anchor-link::after {
   background-color: color-mix(in oklab, #fff 50%, transparent);
 }
-:root[data-docs-theme="mint"] .prose strong:not(:where(.not-prose, .not-prose *, [class])) {
+:where(:root[data-docs-theme="mint"]) .prose strong:not(:where(.not-prose, .not-prose *, [class])) {
   color: rgb(var(--gray-900));
   font-weight: 600;
 }
-:root.dark[data-docs-theme="mint"] .prose strong:not(:where(.not-prose, .not-prose *, [class])) {
+:where(:root.dark[data-docs-theme="mint"]) .prose strong:not(:where(.not-prose, .not-prose *, [class])) {
   color: rgb(var(--gray-50));
 }
-:root[data-docs-theme="mint"] .prose a:not(.anchor-link):not(.card):not(:where(.not-prose, .not-prose *, [class])) {
+:where(:root[data-docs-theme="mint"]) .prose a:where(:not(.anchor-link, .card)):not(:where(.not-prose, .not-prose *, [class])) {
   color: var(--tw-prose-links);
   border-bottom: 1px solid rgb(var(--primary));
   overflow-wrap: break-word;
   font-weight: 600;
   text-decoration: none;
 }
-:root.dark[data-docs-theme="mint"] .prose a:not(.anchor-link):not(.card):not(:where(.not-prose, .not-prose *, [class])) {
+:where(:root.dark[data-docs-theme="mint"]) .prose a:where(:not(.anchor-link, .card)):not(:where(.not-prose, .not-prose *, [class])) {
   border-bottom-color: rgb(var(--primary-light));
 }
 :root[data-docs-theme="mint"] .prose a strong {
   color: inherit;
   font-weight: inherit;
 }
-:root[data-docs-theme="mint"] .prose :not(pre) > code:not(:where(.not-prose, .not-prose *, [class])) {
+:where(:root[data-docs-theme="mint"]) .prose :where(:not(pre)) > code:not(:where(.not-prose, .not-prose *, [class])) {
   color: var(--tw-prose-code);
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 0.875em;
@@ -738,7 +738,7 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   overflow-wrap: break-word;
   word-break: break-word;
 }
-:root.dark[data-docs-theme="mint"] .prose :not(pre) > code:not(:where(.not-prose, .not-prose *, [class])) {
+:where(:root.dark[data-docs-theme="mint"]) .prose :where(:not(pre)) > code:not(:where(.not-prose, .not-prose *, [class])) {
   background-color: color-mix(in oklab, #fff 5%, transparent);
 }
 :root[data-docs-theme="mint"] .prose :not(pre) > code::before,

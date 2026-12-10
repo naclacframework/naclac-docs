@@ -401,10 +401,34 @@ code-block and card-margin fixes confirmed live (no bare `<pre>` left).
   edits to `concepts/errors.mdx` and `concepts/events.mdx` (not made by
   this session).
 
+## Sweep 6 — layout parity reached (2026-12-10)
+
+After the footer-gap fix (`sm:max-[1024px]:mt-[94px]`; the earlier
+`sm:` + `min-[1025px]:` pair made both rules apply at ≥1025 and the 94 won):
+- desktop 1366: 47/47 pages within 3 px of hosted.
+- tablet 820: 47/47 (one timeout re-measured fine).
+- phone 390: 46/47. `/reference/account-space` −19 px: hosted table header
+  code is 12.25 px, body-cell code 12 px; my `td, th > code` rule made header
+  code 12 px so the header fit on one line (hosted wraps to two). Rule now
+  `td > code` only.
+- Dark background now matches hosted for pink (`14 11 14`), primary
+  `#C23F71` live, grays match, logos/favicon live (transparent PNGs, no box).
+- BUG (custom CSS): the agent's `style.css` (pink light-mode links and
+  inline code) did not apply: it is injected as `#docs-custom-css`, but my
+  unlayered mint rules had higher specificity than ordinary custom selectors
+  (`html:not(.dark) .prose a`). Prefixes of the link, inline-code, strong and
+  heading rules are now wrapped in `:where()` (and `:not(.anchor-link,
+  .card)` in `:where`) so any project CSS wins while still beating the
+  package's layered typography. Verify after deploy: light-mode link
+  `#C73C6E`, inline code `#8F2650` on `#FCE6EE`.
+- Remaining ideas: hosted `dark:prose-dark` on card groups; icon CDN path;
+  hosted keeps inactive CodeGroup tabs in the DOM; navbar/drawer/search
+  interaction comparison on tablet and phone; light-mode colour sweep.
+
 ## In progress
 
-- Push (table 1 px, footer gap, background colour), redeploy, re-run the
-  1366/820/390 sweeps, then compare pink light/dark colours on both sites.
+- Push the table-header code size and custom-CSS specificity fixes, redeploy
+  (no build cache), verify custom colours, re-run phone sweep.
 
 ## Next steps
 
