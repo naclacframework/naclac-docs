@@ -31,6 +31,12 @@ type DocsJson = {
     light?: string;
     dark?: string;
   };
+  background?: {
+    color?: {
+      light?: string;
+      dark?: string;
+    };
+  };
   icons?: {
     library?: "lucide" | "fontawesome" | string;
   };
@@ -209,6 +215,45 @@ function primaryTintedGrays(primaryRgb: string): Omit<ThemeCssVariables, "backgr
   return Object.fromEntries(entries) as Omit<ThemeCssVariables, "backgroundDark" | "backgroundLight">;
 }
 
+const MINT_DARK_BACKGROUNDS: ReadonlyArray<{ hue: number; rgb: [number, number, number] }> = [
+  { hue: 0.7, rgb: [14, 11, 14] },
+  { hue: 149.2, rgb: [9, 13, 13] },
+  { hue: 170, rgb: [9, 13, 13] },
+  { hue: 237.3, rgb: [9, 12, 15] },
+  { hue: 290.4, rgb: [11, 10, 15] },
+  { hue: 360.7, rgb: [14, 11, 14] },
+];
+
+function oklabHue(rgb: number[]): number {
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = rgb.map(lin);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360;
+}
+
+/**
+ * Dark page background for the `mint` theme, picked from the primary colour's
+ * hue. Mintlify's rule is not published; the anchors above are values
+ * measured on hosted Mintlify sites (exact for green, blue and pink, with
+ * purple taken from a `sequoia` site), and hues between anchors are blended
+ * linearly. Projects that need an exact colour set `background.color.dark`.
+ */
+function mintDarkBackground(primaryRgb: string): string {
+  const hue = oklabHue(primaryRgb.split(" ").map(Number));
+  const upper = MINT_DARK_BACKGROUNDS.findIndex((anchor) => anchor.hue >= hue);
+  const hi = MINT_DARK_BACKGROUNDS[upper];
+  const lo = MINT_DARK_BACKGROUNDS[upper - 1] ?? hi;
+  const t = hi.hue === lo.hue ? 0 : (hue - lo.hue) / (hi.hue - lo.hue);
+  return lo.rgb.map((channel, i) => Math.round(channel + (hi.rgb[i] - channel) * t)).join(" ");
+}
+
 function hexToRgb(color?: string): string | null {
   if (!color) return null;
   const c = color.trim();
@@ -276,22 +321,25 @@ function build() {
   const lightRgb = requireColor("colors.light", docsJson.colors?.light) ?? primaryRgb;
   const darkRgb = requireColor("colors.dark", docsJson.colors?.dark) ?? primaryRgb;
 
+  const backgroundLight = requireColor("background.color.light", docsJson.background?.color?.light) ?? "255 255 255";
+  const explicitBackgroundDark = requireColor("background.color.dark", docsJson.background?.color?.dark);
+
   const cssVariables: ThemeCssVariables =
     theme === "sequoia"
       ? {
-          backgroundDark: "11 10 15",
-          backgroundLight: "255 255 255",
+          backgroundDark: explicitBackgroundDark ?? "11 10 15",
+          backgroundLight,
           ...primaryTintedGrays(primaryRgb),
         }
       : theme === "mint"
       ? {
-          backgroundDark: "9 13 13",
-          backgroundLight: "255 255 255",
+          backgroundDark: explicitBackgroundDark ?? mintDarkBackground(primaryRgb),
+          backgroundLight,
           ...primaryTintedGrays(primaryRgb),
         }
       : {
-          backgroundDark: "14 13 15",
-          backgroundLight: "255 255 255",
+          backgroundDark: explicitBackgroundDark ?? "14 13 15",
+          backgroundLight,
           gray50: "250 246 243",
           gray100: "245 241 239",
           gray200: "229 225 223",

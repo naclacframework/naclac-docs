@@ -130,7 +130,7 @@ export function MintFooter({ socials }: { socials?: Record<string, string> }) {
     <footer
       id="footer"
       data-layout-item="footer"
-      className="flex gap-12 justify-between pt-10 border-t border-gray-100 sm:flex dark:border-gray-800/50 pb-28 mt-[86px]"
+      className="flex gap-12 justify-between pt-10 border-t border-gray-100 sm:flex dark:border-gray-800/50 pb-28 mt-[86px] sm:mt-[94px] min-[1025px]:mt-[86px]"
     >
       <div className="flex gap-6 flex-wrap">
         {entries.map(([key, href]) => {

@@ -635,7 +635,7 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
 :root[data-docs-theme="mint"] .prose .mint-table > div:first-child {
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  padding: 0 20px;
+  padding: 0 20px 1px;
   scrollbar-width: none;
 }
 :root[data-docs-theme="mint"] .prose .mint-table > div:first-child::-webkit-scrollbar {

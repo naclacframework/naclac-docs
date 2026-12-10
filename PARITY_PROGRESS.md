@@ -369,10 +369,42 @@ code-block and card-margin fixes confirmed live (no bare `<pre>` left).
   account-layout / cli/commands / naclac-toml / prelude / account-space
   (first diverging elements are tables).
 
+## Sweep 5 and the pink redesign (2026-12-10)
+
+- After the overlay-scrollbar deploy: tables fixed on migrating, runtimes,
+  account-layout, pod-types. Remaining −4…−22 px on account-constraints,
+  cli/commands, naclac-toml, prelude, type-mapping, account-space = exactly
+  1 px per table (hosted scroll viewport is 1 px taller than its table) →
+  `.mint-table > div:first-child` now `padding-bottom: 1px`.
+- Phone (390): 40/47 within 3 px; the 6 differing pages are the same 1 px
+  per table (guides/testing re-measured identical). Tablet (820): every page
+  8–10 px short = footer gap. Hosted gap above the footer (assistant bar
+  height): 86 px below 640, 94 px for 640–1024, 86 px from 1025 →
+  `mt-[86px] sm:mt-[94px] min-[1025px]:mt-[86px]`.
+- Mintlify agent (dashboard editor) pushed 3 commits to `docs-mint`: pink
+  palette `#DC4B82 / #ED679B / #C73C6E`, navbar logos (`/logo/light-white.png`,
+  `/logo/dark-new.png`, `logo.href "/"`), favicon `/logo/naclac-icon.svg`,
+  and `style.css` (light-mode link/code/selection tints). Renderer already
+  reads `logo`, `favicon` and `style.css`.
+- Pink check: grays match hosted exactly (3 % rule now confirmed for a 3rd
+  hue). `--background-dark` did NOT: renderer `9 13 13` (green) vs hosted
+  `14 11 14`. Data points (primary → bg dark): green 149°/170° → 9 13 13,
+  blue 237° → 9 12 15, purple 290° (sequoia) → 11 10 15, pink 0.7° →
+  14 11 14: Mintlify uses a small set of hue-bucketed tints, rule unknown.
+  Added `background.color.dark|light` support (real Mintlify setting) and
+  `mintDarkBackground()` (hue interpolation between those anchors; exact at
+  the anchors, estimate elsewhere).
+- Contrast (WCAG): light-mode `#DC4B82` on white 3.91:1 (below 4.5 for small
+  text: eyebrow, active sidebar item), `#C73C6E` 4.88:1, `#8F2650` 8.2:1;
+  dark mode `#ED679B` 6.54:1.
+- Local `docs-mint` clone is 3 commits behind origin and has uncommitted
+  edits to `concepts/errors.mdx` and `concepts/events.mdx` (not made by
+  this session).
+
 ## In progress
 
-- Push the overlay-scrollbar table, redeploy, re-run sweep, then light-mode,
-  tablet and phone passes.
+- Push (table 1 px, footer gap, background colour), redeploy, re-run the
+  1366/820/390 sweeps, then compare pink light/dark colours on both sites.
 
 ## Next steps
 
