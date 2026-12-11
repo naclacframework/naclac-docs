@@ -7,6 +7,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { MarkdownExportError, pageToMarkdown } from "../lib/page-markdown.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -250,6 +251,60 @@ function commonAncestor(a, b) {
   return shared.length <= 1 ? path.parse(a).root : shared.join(path.sep);
 }
 
+function collectPageIds(node, ids) {
+  if (Array.isArray(node)) {
+    node.forEach((item) => collectPageIds(item, ids));
+  } else if (node && typeof node === "object") {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "pages" && Array.isArray(value)) {
+        value.forEach((page) => (typeof page === "string" ? ids.add(page) : collectPageIds(page, ids)));
+      } else {
+        collectPageIds(value, ids);
+      }
+    }
+  }
+}
+
+const MARKDOWN_MANIFEST = ".naclac-markdown.json";
+
+function generateMarkdownPages(contentDir, workspaceDir) {
+  const configPath = ["docs.json", "mint.json"]
+    .map((name) => path.join(contentDir, name))
+    .find((candidate) => fs.existsSync(candidate));
+  const ids = new Set(["index"]);
+  collectPageIds(JSON.parse(fs.readFileSync(configPath, "utf-8")).navigation, ids);
+
+  const pages = new Set();
+  for (const id of ids) {
+    if (fs.existsSync(path.join(contentDir, `${id}.mdx`))) pages.add(id);
+    else if (id !== "index") fail(`${path.basename(configPath)} lists "${id}" but ${id}.mdx does not exist.`);
+  }
+
+  const publicDir = path.join(workspaceDir, "public");
+  const manifestPath = path.join(publicDir, MARKDOWN_MANIFEST);
+  if (fs.existsSync(manifestPath)) {
+    for (const previous of JSON.parse(fs.readFileSync(manifestPath, "utf-8"))) {
+      fs.rmSync(path.join(publicDir, previous), { force: true });
+    }
+  }
+
+  const written = [];
+  for (const id of pages) {
+    let markdown;
+    try {
+      markdown = pageToMarkdown(fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8"), `${id}.mdx`, pages);
+    } catch (error) {
+      if (error instanceof MarkdownExportError) fail(error.message);
+      throw error;
+    }
+    const target = path.join(publicDir, `${id}.md`);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, markdown);
+    written.push(`${id}.md`);
+  }
+  fs.writeFileSync(manifestPath, JSON.stringify(written));
+}
+
 function ensureProjectWorkspace(contentDir) {
   const engineNodeModules = findEngineNodeModules();
   const workspaceDir = getProjectWorkspaceDir(contentDir);
@@ -259,6 +314,7 @@ function ensureProjectWorkspace(contentDir) {
 
   syncEngineFiles(PACKAGE_ROOT, workspaceDir);
   syncDocsAssets(contentDir, workspaceDir);
+  generateMarkdownPages(contentDir, workspaceDir);
 
   const turbopackRoot = commonAncestor(fs.realpathSync(workspaceDir), fs.realpathSync(engineNodeModules));
   return { engineDir: workspaceDir, turbopackRoot };

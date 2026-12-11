@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { allSlugs, findAdjacentPages, findGroupFirstPage, findPageMeta, getSiteConfig } from "@/content/nav";
 import { loadPage } from "@/content/mdx-loader";
-import { CopyPageButton } from "@/components/copy-page-button";
+import { ContextMenu } from "@/components/context-menu";
 import { Feedback } from "@/components/feedback";
 import { MintContent, MintPageHeader, MintPagination } from "@/components/mint/page-parts";
 
@@ -47,7 +47,7 @@ export default async function DocPage({
           eyebrow={meta?.group}
           title={page.frontmatter.title}
           description={page.frontmatter.description}
-          showCopyPage={Boolean(site.contextual?.options && site.contextual.options.length > 0)}
+          contextualOptions={site.contextualOptions}
         />
         <MintContent>{page.content}</MintContent>
         <MintPagination prev={prev} next={next} />
@@ -96,9 +96,7 @@ export default async function DocPage({
                 {page.frontmatter.title}
               </h1>
             )}
-            {Boolean(site.contextual?.options && site.contextual.options.length > 0) && (
-              <CopyPageButton />
-            )}
+            <ContextMenu options={site.contextualOptions} />
           </div>
         </div>
         {page.frontmatter.description && (

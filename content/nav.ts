@@ -117,9 +117,7 @@ export type SiteConfig = {
   styling?: {
     eyebrows?: "breadcrumbs" | "default" | string;
   };
-  contextual?: {
-    options?: string[];
-  };
+  contextualOptions: ContextualOption[];
   customCss?: string;
 };
 
@@ -153,6 +151,27 @@ function idToSlug(id: string): string[] {
 function slugKey(slug?: string[]): string {
   if (!slug || slug.length === 0) return "index";
   return slug.join("/");
+}
+
+export const CONTEXTUAL_OPTIONS = ["copy", "view", "chatgpt", "claude", "perplexity"] as const;
+export type ContextualOption = (typeof CONTEXTUAL_OPTIONS)[number];
+
+const warnedOptions = new Set<string>();
+
+function resolveContextualOptions(options: string[] | undefined): ContextualOption[] {
+  const supported: ContextualOption[] = [];
+  for (const option of options ?? []) {
+    const match = CONTEXTUAL_OPTIONS.find((candidate) => candidate === option);
+    if (match) {
+      supported.push(match);
+    } else if (!warnedOptions.has(option)) {
+      warnedOptions.add(option);
+      console.warn(
+        `Naclac Warning: contextual option "${option}" is not supported by this renderer and is not shown. Supported: ${CONTEXTUAL_OPTIONS.join(", ")}.`
+      );
+    }
+  }
+  return supported;
 }
 
 export const SUPPORTED_THEMES = ["luma", "sequoia", "mint"] as const;
@@ -400,7 +419,7 @@ function build() {
     footer: docsJson.footer,
     icons: docsJson.icons,
     styling: docsJson.styling,
-    contextual: docsJson.contextual,
+    contextualOptions: resolveContextualOptions(docsJson.contextual?.options),
     customCss: readCustomCss(),
   };
 

@@ -425,10 +425,42 @@ After the footer-gap fix (`sm:max-[1024px]:mt-[94px]`; the earlier
   hosted keeps inactive CodeGroup tabs in the DOM; navbar/drawer/search
   interaction comparison on tablet and phone; light-mode colour sweep.
 
+## Page action menu (2026-12-10)
+
+Hosted Mintlify's "Copy page" menu, verified by clicking each item: Copy page
+= `fetch('/<page>.md')` + clipboard; View as Markdown = open `/<page>.md`;
+ChatGPT `https://chat.openai.com/?hints=search&q=Read from <origin><page> so I
+can ask questions about it.` (page URL, no .md); Claude
+`https://claude.ai/new?q=…<page>.md…`; Perplexity
+`https://www.perplexity.ai/search?q=…<page>.md…`; Copy MCP / Cursor / VS
+Code use `<site>/mcp` (a server Mintlify hosts).
+- New `lib/page-markdown.mjs`: MDX → Markdown. Callouts → `> [!NOTE|TIP|
+  WARNING]`, Step → `**N. title**`, Tab → `> [tab] title`, Card →
+  `> [card] [title](/page.md)`, code fences kept, links to existing pages →
+  `.md`; unknown components fail with file:line. Tested against hosted
+  `.md` for all 47 pages: 44 identical word sequences; 3 differ only because
+  of local uncommitted edits (instructions, remaining-accounts) and one
+  source list numbering.
+- `bin/cli.js` `generateMarkdownPages()` writes `<id>.md` for every page in
+  `docs.json` into the workspace `public/` (served by dev, copied by export),
+  tracked by a manifest so removed pages disappear; errors if docs.json lists
+  a page with no `.mdx`.
+- `components/context-menu.tsx` replaces `copy-page-button.tsx` (deleted):
+  split button + dropdown; supports `copy, view, chatgpt, claude,
+  perplexity`. `nav.ts` `resolveContextualOptions()` warns once for any
+  other option (mcp, add-mcp, cursor, vscode, grok, aistudio, devin,
+  windsurf, assistant …) and does not show it. Needs a user decision for the
+  MCP ones. Icons are generic (clipboard, markdown, sparkle), not brand
+  logos.
+- docs-mint: removed 10 unused logo/image files (kept `naclac-dark.png`,
+  `naclac-light.png`, `naclac-icon.png`).
+- Not yet verified in a real build: the menu itself, `.md` files in `out/`.
+
 ## In progress
 
-- Push the table-header code size and custom-CSS specificity fixes, redeploy
-  (no build cache), verify custom colours, re-run phone sweep.
+- Push (menu + markdown export + CSS fixes), redeploy without cache, verify
+  the menu and `/<page>.md` on Vercel, then verify custom colours and re-run
+  the phone sweep.
 
 ## Next steps
 

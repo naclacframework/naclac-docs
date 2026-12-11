@@ -2,19 +2,19 @@
 // content, the previous/next links below it, and the site footer.
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { FlatPage } from "@/content/nav";
-import { CopyPageButton } from "@/components/copy-page-button";
+import type { ContextualOption, FlatPage } from "@/content/nav";
+import { ContextMenu } from "@/components/context-menu";
 
 export function MintPageHeader({
   eyebrow,
   title,
   description,
-  showCopyPage,
+  contextualOptions,
 }: {
   eyebrow?: string;
   title?: string;
   description?: string;
-  showCopyPage: boolean;
+  contextualOptions: ContextualOption[];
 }) {
   return (
     <header id="header" data-layout-item="page-header" className="relative leading-none @container/page-header">
@@ -31,9 +31,10 @@ export function MintPageHeader({
               {title}
             </h1>
           )}
-          {showCopyPage && (
-            <CopyPageButton className="items-center shrink-0 min-w-[156px] justify-end ml-auto hidden @[520px]/page-header:flex" />
-          )}
+          <ContextMenu
+            options={contextualOptions}
+            className="items-center shrink-0 min-w-[156px] justify-end ml-auto hidden @[520px]/page-header:flex"
+          />
         </div>
       </div>
       {description && (
@@ -41,9 +42,10 @@ export function MintPageHeader({
           <p>{description}</p>
         </div>
       )}
-      {showCopyPage && (
-        <CopyPageButton className="flex items-center shrink-0 min-w-[156px] mt-3 @[520px]/page-header:hidden" />
-      )}
+      <ContextMenu
+        options={contextualOptions}
+        className="flex items-center shrink-0 min-w-[156px] mt-3 @[520px]/page-header:hidden"
+      />
     </header>
   );
 }
