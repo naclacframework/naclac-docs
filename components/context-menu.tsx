@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import type { ContextualOption } from "@/content/nav";
+import { ChatGptIcon, ClaudeIcon, CopyIcon, MarkdownIcon, PerplexityIcon } from "./context-menu-icons";
 
 type ActionContext = { markdownPath: string; pagePath: string; origin: string };
 
@@ -16,44 +17,6 @@ type Action = {
   external: boolean;
   run: (context: ActionContext) => void | Promise<void>;
 };
-
-function Svg({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="size-4 shrink-0"
-    >
-      {children}
-    </svg>
-  );
-}
-
-const CLIPBOARD = (
-  <Svg>
-    <rect x="8" y="2" width="8" height="4" rx="1" />
-    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-  </Svg>
-);
-const MARKDOWN = (
-  <Svg>
-    <rect x="2.5" y="5" width="19" height="14" rx="2" />
-    <path d="M6 15V9l3 3.5L12 9v6M16 9v6m0 0-2-2m2 2 2-2" />
-  </Svg>
-);
-const SPARKLE = (
-  <Svg>
-    <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
-  </Svg>
-);
 
 function askAssistant(url: (prompt: string) => string, useMarkdown: boolean) {
   return ({ markdownPath, pagePath, origin }: ActionContext) => {
@@ -66,7 +29,7 @@ const ACTIONS: Record<ContextualOption, Action> = {
   copy: {
     title: "Copy page",
     description: "Copy page as Markdown for LLMs",
-    icon: CLIPBOARD,
+    icon: <CopyIcon />,
     external: false,
     run: async ({ markdownPath }) => {
       const response = await fetch(markdownPath);
@@ -77,7 +40,7 @@ const ACTIONS: Record<ContextualOption, Action> = {
   view: {
     title: "View as Markdown",
     description: "View this page as plain text",
-    icon: MARKDOWN,
+    icon: <MarkdownIcon />,
     external: true,
     run: ({ markdownPath }) => {
       window.open(markdownPath, "_blank", "noopener");
@@ -86,21 +49,21 @@ const ACTIONS: Record<ContextualOption, Action> = {
   chatgpt: {
     title: "Open in ChatGPT",
     description: "Ask questions about this page",
-    icon: SPARKLE,
+    icon: <ChatGptIcon />,
     external: true,
     run: askAssistant((prompt) => `https://chat.openai.com/?hints=search&q=${encodeURIComponent(prompt)}`, false),
   },
   claude: {
     title: "Open in Claude",
     description: "Ask questions about this page",
-    icon: SPARKLE,
+    icon: <ClaudeIcon />,
     external: true,
     run: askAssistant((prompt) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`, true),
   },
   perplexity: {
     title: "Open in Perplexity",
     description: "Ask questions about this page",
-    icon: SPARKLE,
+    icon: <PerplexityIcon />,
     external: true,
     run: askAssistant((prompt) => `https://www.perplexity.ai/search?q=${encodeURIComponent(prompt)}`, true),
   },

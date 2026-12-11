@@ -456,11 +456,30 @@ Code use `<site>/mcp` (a server Mintlify hosts).
   `naclac-light.png`, `naclac-icon.png`).
 - Not yet verified in a real build: the menu itself, `.md` files in `out/`.
 
+## Final layout verification (2026-12-10, deploy with the action menu)
+
+- Desktop 1366: 47/47, tablet 820: 47/47, phone 390: 47/47 within 3 px of
+  hosted (timeouts retried; ±8 px results re-measured).
+- Hosted's bottom bar height flickers between 86 px and 94 px between loads
+  (same page measured 4788/4996 etc.), so an isolated ±8 px result with all
+  blocks matching is reference noise; re-measure before treating it as a bug.
+- Custom CSS (`style.css`) now applied: links `#C73C6E`, inline code
+  `#8F2650` on `#FCE6EE`, strong text identical to hosted.
+- Action menu verified live: `/<page>.md` served as `text/markdown`; Copy
+  page copies the Markdown (4238 chars for quickstart); View opens the `.md`;
+  ChatGPT/Claude/Perplexity open with the same prompt patterns as hosted.
+- Icons switched to Mintlify's own artwork (`components/context-menu-icons.tsx`,
+  path data checksummed identical for all five). Perplexity has no CDN icon;
+  CDN has `openai`/`claude` Font Awesome marks that differ from the menu art,
+  so the artwork is embedded instead. Not yet deployed.
+- Phone menu: fits inside the viewport. Hosted menu is content-sized (256 px
+  on phone with MCP items); ours is a fixed 17.5 rem. Minor, left as is.
+- MCP options (`mcp`, `cursor`, `vscode`) still listed in docs.json: warned
+  and hidden. Decision: remove from docs.json; MCP would need a backend.
+
 ## In progress
 
-- Push (menu + markdown export + CSS fixes), redeploy without cache, verify
-  the menu and `/<page>.md` on Vercel, then verify custom colours and re-run
-  the phone sweep.
+- Deploy the icon change and verify it on the live site; nothing else open.
 
 ## Next steps
 
