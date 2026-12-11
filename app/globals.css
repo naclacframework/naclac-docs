@@ -279,6 +279,25 @@ body {
 .animate-fade-in-up {
   animation: fade-in-up 220ms ease-out;
 }
+@keyframes mint-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.animate-mint-pop {
+  animation: mint-pop 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+.animate-mint-drawer {
+  animation: slide-in-left 450ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-mint-pop,
+  .animate-mint-drawer {
+    animation: none;
+  }
+}
 
 /* Branded keyboard-focus ring — :focus-visible only shows for keyboard
    navigation, not mouse clicks, so this doesn't add a ring around every
@@ -737,6 +756,9 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   -webkit-box-decoration-break: clone;
   overflow-wrap: break-word;
   word-break: break-word;
+}
+:where(:root[data-docs-theme="mint"]) .prose h3 code:not(:where(.not-prose, .not-prose *, [class])) {
+  font-size: 0.9em;
 }
 :where(:root.dark[data-docs-theme="mint"]) .prose :where(:not(pre)) > code:not(:where(.not-prose, .not-prose *, [class])) {
   background-color: color-mix(in oklab, #fff 5%, transparent);

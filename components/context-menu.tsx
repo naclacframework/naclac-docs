@@ -171,7 +171,7 @@ export function ContextMenu({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-[17.5rem] rounded-2xl border border-gray-200 dark:border-white/[0.07] bg-background-light dark:bg-background-dark p-1 shadow-xl shadow-gray-500/5 dark:shadow-none"
+          className="absolute right-0 top-full z-50 mt-1 w-max max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 dark:border-white/[0.07] bg-background-light dark:bg-background-dark p-1 shadow-xl shadow-gray-500/5 dark:shadow-none"
         >
           {options.map((option) => {
             const action = ACTIONS[option];

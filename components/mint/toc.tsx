@@ -52,16 +52,15 @@ function scrollToHeading(id: string) {
 
 function TocLink({
   heading,
-  activeId,
+  active,
   onSelect,
   topLevel,
 }: {
   heading: Heading;
-  activeId: string | null;
+  active: boolean;
   onSelect: (id: string) => void;
   topLevel: boolean;
 }) {
-  const active = heading.id === activeId;
   return (
     <a
       data-layout-item="toc-item-link"
@@ -171,14 +170,19 @@ export function MintToc() {
                   {tree.map((node) => (
                     <li key={node.id} className="toc-item" data-layout-item="toc-item" data-depth="0">
                       <span className={"block [&>a]:block [&>a]:py-1 [&>a]:break-words dark:[&>a:not([data-active])]:text-gray-400 " + (hasNested ? "[&>a]:font-medium" : "")}>
-                        <TocLink heading={node} activeId={activeId} onSelect={setActiveId} topLevel />
+                        <TocLink
+                          heading={node}
+                          active={node.id === activeId || node.children.some((child) => child.id === activeId)}
+                          onSelect={setActiveId}
+                          topLevel
+                        />
                       </span>
                       {node.children.length > 0 && (
                         <ul data-layout-item="toc-list">
                           {node.children.map((child) => (
                             <li key={child.id} className="toc-item" data-layout-item="toc-item" data-depth="1">
                               <span className="flex [&>a]:flex [&>a]:items-start [&>a]:py-1 [&>a]:pl-4 [&>a]:whitespace-pre-wrap [&>a:not([data-active])]:text-gray-500 dark:[&>a:not([data-active])]:text-gray-400">
-                                <TocLink heading={child} activeId={activeId} onSelect={setActiveId} topLevel={false} />
+                                <TocLink heading={child} active={child.id === activeId} onSelect={setActiveId} topLevel={false} />
                               </span>
                             </li>
                           ))}

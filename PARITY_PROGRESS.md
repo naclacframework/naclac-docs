@@ -477,9 +477,85 @@ Code use `<site>/mcp` (a server Mintlify hosts).
 - MCP options (`mcp`, `cursor`, `vscode`) still listed in docs.json: warned
   and hidden. Decision: remove from docs.json; MCP would need a backend.
 
+## Icons deployed (2026-12-11)
+
+- Live menu icons verified: path-data checksums of all five equal hosted's.
+
+## Light-mode sweep (2026-12-11, desktop 1366)
+
+- 7 pages x 2 scroll positions screenshot-diffed (2-3.6% pixels, all text
+  anti-aliasing plus the items below), plus computed-style comparison of
+  cards, tabs, tab panels, tables, callouts, hr, lists, code, headings, TOC,
+  sidebar, navbar on 6 more pages: colours, sizes, weights, padding, radius
+  and heights match except the items below.
+- Fixed (not deployed): TOC marks the parent h2 as active together with the
+  active child h3 (hosted does; ours marked only the child). Heading inline
+  code is 0.9em inside h3 (hosted, Tailwind typography); ours was 0.875em,
+  which made the pill 3 px narrower and the heading 0.25 px shorter.
+- Fixed (not deployed): theme menu now matches hosted: `role=menu` /
+  `menuitem`, `min-w-32` (128 px, was 144), 3 px offset below the trigger
+  (was 8), only the selected item is `font-medium`, sr-only "Switch to x
+  theme", trigger icon `gray-500` (was `gray-600`) with 70% hover, menu icons
+  inherit the item colour. Applies to `variant="plain"` (mint navbar) for
+  colours; roles/size/weights apply to all themes.
+- Known, not fixed: the gray scale is off by 1/255 in some channels
+  (hosted for primary #C23F71: gray-100 243 239 241, 200 228 224 225,
+  300 211 207 209, 400 164 160 161, 700 68 64 66; ours 243 240 241,
+  228 224 226, 211 208 209, 164 160 162, 68 64 65). sRGB mix at exactly 3%
+  does not reproduce hosted exactly even for the green site; a ratio of
+  ~3.05% fits 43 of 44 observed values but has no known origin, so it was
+  not applied.
+- Known, structural only: hosted renders paragraphs as `<span>` and cards as
+  `div role=link`; ours uses `<p>` and `<a>`. No visual difference.
+- Hosted-only features not implemented: "Ask Assistant" navbar button and
+  the sparkle "Ask AI" button on code blocks.
+
+## Navbar / drawer / search interactions, phone 390 (2026-12-11)
+
+Compared closed navbar, "More actions" menu, navigation drawer, search
+(empty, typed) against hosted.
+
+- Fixed (not deployed): phone "More actions" is now hosted's pill: a
+  `w-72 p-1 rounded-2xl ring-1` panel at top right with a Close button and
+  only the docs.json navbar links (ours was a card listing the tabs plus
+  links). Backdrop `bg-black/40` without blur; 250 ms scale/fade in. New
+  component `MintMobileNavbarMenu` in `components/mobile-nav.tsx`; the
+  button shows only when there is at least one link. For `navbar.primary`
+  of type github the repo name is listed as a link (hosted behaviour for
+  that case not measured).
+- Fixed (not deployed): navigation drawer (mint) rebuilt after hosted's
+  markup: one scroll area holding header, tab dropdown and groups
+  (header used to stay fixed); logo 26 px; theme switch 104x38 with 30 px
+  buttons, 14 px icons, `aria-pressed`, active `gray-200/50` (dark
+  `gray-900`); header `mb-6`, dropdown `mb-6`, group heading `mb-3.5`,
+  groups `mt-6`; dim backdrop without blur; no shadow; Close button visible
+  on keyboard focus only; tab dropdown opens as a `role=menu` panel
+  (`rounded-2xl p-1.5`, 4 px below the button, check mark on the active
+  tab); slide-in 450 ms `cubic-bezier(.32,.72,0,1)`. Other themes keep
+  the old drawer.
+- Fixed (not deployed): page action menu is content-sized (`w-max`, 276.7 px
+  on desktop like hosted; ours was fixed 280 px) and opens 4 px below the
+  trigger (was 8).
+- Not matched, left open: hosted phone page-action menu is 243 px wide at
+  x=120; ours is positioned from the right edge, so its position differs by
+  up to 30 px (rule used by hosted's popup positioning not derived).
+- Search is the largest remaining gap. Hosted (server-side index): empty
+  query shows only the 62 px search bar; results are sections and pages
+  with a `#` / page icon, title plus "Page > Heading" breadcrumb, matched
+  words in pink, footer hints (Select / Open / Close), "No results for
+  "q"" state; matches body text ("rent exempt" finds sections whose body
+  mentions it), up to ~7 results. Ours searches page titles only (query
+  "pda" returns 2 pages where hosted returns 6 sections), lists all pages
+  for an empty query, blurs the backdrop. Needs a decision: a client-side
+  index built by the CLI from the generated Markdown (new dependency or own
+  scorer; anchors must equal rehype-slug ids).
+- Tablet (820) not compared yet; "Ask Assistant" button/bar still not
+  implemented (needs a backend).
+
 ## In progress
 
-- Deploy the icon change and verify it on the live site; nothing else open.
+- Deploy the changes above, then verify drawer / menus / TOC / theme menu
+  on the live site at 390 and 820.
 
 ## Next steps
 

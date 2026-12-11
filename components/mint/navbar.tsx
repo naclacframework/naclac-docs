@@ -9,7 +9,7 @@ import Link from "next/link";
 import type { FlatPage, NavTab, SiteConfig } from "@/content/nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Search } from "@/components/search";
-import { MobileNavbarMenu, MobileSidebarDrawer } from "@/components/mobile-nav";
+import { MintMobileNavbarMenu, MobileSidebarDrawer } from "@/components/mobile-nav";
 
 const ICON_PATHS = {
   search: (
@@ -126,6 +126,11 @@ export function MintNavbar({
   const currentPage = currentGroup?.pages.find((p) => p.slug.join("/") === activeSlug || p.id === activeSlug);
   const githubRepo = site.githubUrl?.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\/$/, "");
   const hasTabs = tabs.length > 1;
+  const mobileMenuLinks = [
+    ...site.navbarLinks,
+    ...(site.githubUrl && githubRepo ? [{ label: githubRepo, href: site.githubUrl }] : []),
+    ...(site.primaryButton ? [site.primaryButton] : []),
+  ];
 
   return (
     <>
@@ -235,7 +240,7 @@ export function MintNavbar({
                     <span className="sr-only">Search...</span>
                     <Icon name="search" className="size-4 [&_path]:[stroke-width:2]" />
                   </button>
-                  {(site.navbarLinks.length > 0 || site.githubUrl || site.primaryButton || hasTabs) && (
+                  {mobileMenuLinks.length > 0 && (
                     <button
                       type="button"
                       aria-label="More actions"
@@ -307,17 +312,10 @@ export function MintNavbar({
           )}
         </div>
 
-        <MobileNavbarMenu
+        <MintMobileNavbarMenu
           open={navbarMenuOpen}
           onClose={() => setNavbarMenuOpen(false)}
-          tabs={tabs}
-          currentTab={currentTab}
-          githubUrl={site.githubUrl}
-          stars={stars}
-          links={[
-            ...site.navbarLinks,
-            ...(site.primaryButton ? [site.primaryButton] : []),
-          ]}
+          links={mobileMenuLinks}
         />
       </header>
 
