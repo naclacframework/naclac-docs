@@ -552,10 +552,28 @@ Compared closed navbar, "More actions" menu, navigation drawer, search
 - Tablet (820) not compared yet; "Ask Assistant" button/bar still not
   implemented (needs a backend).
 
+## Verified live after deploy (2026-12-11)
+
+- Desktop: heading code pill 120.09 x 28 (identical to hosted); TOC active
+  sequence identical at 5 scroll positions; theme menu 128 x 118, 3 px gap,
+  weights and trigger colour identical.
+- Phone 390 and tablet 820: "More actions" pill and navigation drawer
+  match hosted (backdrop pixel value identical, drawer pixel diff 0.3-0.5%,
+  only the selected state of the theme switch differs because hosted was in
+  "system" and ours in "light").
+- Page action menu: height and top position match; width was 258.7 vs
+  hosted 276.7 because hosted reserves an invisible 14 px check after every
+  item, and the arrow colour differed (hosted `gray-600`/`gray-400`).
+  Hosted copy label sequence: "Copying..." then "Copied" for ~1.75 s then
+  "Copy page". Fixed in code (not deployed): invisible check, arrow colour,
+  "Copying..." / "Copied" labels.
+
 ## In progress
 
-- Deploy the changes above, then verify drawer / menus / TOC / theme menu
-  on the live site at 390 and 820.
+- Deploy the page action menu fix and re-measure its width (expect 276.7).
+- swiv-docs (`sequoia`) regression check: needs a local build of
+  `website/swiv-docs` (no reference or deployment known).
+- Search rewrite awaiting a decision (see above).
 
 ## Next steps
 

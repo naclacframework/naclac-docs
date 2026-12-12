@@ -84,7 +84,7 @@ export function ContextMenu({
   const pathname = usePathname();
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
 
   useEffect(() => {
     if (!open) return;
@@ -115,6 +115,7 @@ export function ContextMenu({
       pagePath: pathname,
       origin: window.location.origin,
     };
+    if (option === "copy") setStatus("copying");
     try {
       await ACTIONS[option].run(context);
       if (option === "copy") setStatus("copied");
@@ -128,7 +129,9 @@ export function ContextMenu({
   const primary = options[0];
   const primaryAction = ACTIONS[primary];
   const primaryLabel =
-    primary === "copy" && status === "copied" ? "Copied!" : primary === "copy" && status === "failed" ? "Copy failed" : primaryAction.title;
+    primary !== "copy" || status === "idle"
+      ? primaryAction.title
+      : { copying: "Copying...", copied: "Copied", failed: "Copy failed" }[status];
 
   return (
     <div ref={root} className={`relative ${className}`}>
@@ -188,13 +191,16 @@ export function ContextMenu({
                   <div className="flex items-center gap-1 text-sm font-medium text-gray-800 dark:text-gray-300">
                     {action.title}
                     {action.external && (
-                      <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-2.5 text-gray-400 dark:text-gray-500">
+                      <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-2.5 text-gray-600 dark:text-gray-400 shrink-0">
                         <path d="M3.5 8.5l5-5M4 3.5h4.5V8" />
                       </svg>
                     )}
                   </div>
                   <div className="text-xs text-gray-500 dark:text-gray-400">{action.description}</div>
                 </div>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5 shrink-0 text-primary dark:text-primary-light opacity-0">
+                  <path d="M2.75 9.5L6.5 13.25L15.25 4.5" />
+                </svg>
               </button>
             );
           })}
