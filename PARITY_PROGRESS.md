@@ -568,9 +568,35 @@ Compared closed navbar, "More actions" menu, navigation drawer, search
   "Copy page". Fixed in code (not deployed): invisible check, arrow colour,
   "Copying..." / "Copied" labels.
 
+## Search rewrite (2026-12-11, written, not deployed)
+
+- Index: `app/search-index.json/route.ts` (static, `force-static`) returns
+  `buildSearchIndex()` from `content/search-index.ts`: every docs.json page
+  compiled with the page pipeline plus `mdx/rehype-search-sections.ts`,
+  which runs right after rehype-slug and splits the page into sections at
+  h2/h3/h4 (anchor = the heading id rehype-slug assigned, so links equal the
+  rendered anchors). String `title`/`description` attributes of JSX
+  components count as text. `mdx-loader.tsx` now exposes `evaluatePage`.
+- Ranking (`components/search-engine.ts`): every query word must occur in
+  the page title, a heading or the body; heading > page title > body;
+  phrase bonus; limit 10. Hosted's own ranking is server side and is not
+  reproduced (for example "rent exempt" returns different sections there).
+- UI: `Search` takes `variant="mint"` (used by the mint navbar) with hosted's
+  dialog markup: 640 px at 54 px from the top (phone: 16/22 px), empty
+  query shows only the 62 px bar, `#` / page icons, title and
+  "Page > Heading" (or "Tab > Group") crumbs with pink matches, footer
+  hints only when there are results, "No results for "q"" at 366 px height,
+  `bg-black/40` backdrop with no blur. Other themes keep their layout but
+  use the same index (results link to the heading).
+- Index fetch failure shows the error in the dialog and in the console; no
+  fallback to page-title search.
+- Not matched: "Ask Assistant" button inside the dialog.
+
 ## In progress
 
 - Deploy the page action menu fix and re-measure its width (expect 276.7).
+- Deploy search; verify the index file, results for "pda", "rent exempt",
+  "zzzzq" and the empty state against hosted at 1366 and 390.
 - swiv-docs (`sequoia`) regression check: needs a local build of
   `website/swiv-docs` (no reference or deployment known).
 - Search rewrite awaiting a decision (see above).

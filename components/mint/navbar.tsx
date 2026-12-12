@@ -319,7 +319,7 @@ export function MintNavbar({
         />
       </header>
 
-      <Search pages={pages} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger />
+      <Search pages={pages} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger variant="mint" />
 
       <MobileSidebarDrawer
         open={sidebarDrawerOpen}

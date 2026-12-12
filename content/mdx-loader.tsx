@@ -7,6 +7,7 @@ import remarkSmartypants from "remark-smartypants";
 import rehypeSlug from "rehype-slug";
 import rehypeKatex from "rehype-katex";
 import rehypeCodeMeta from "@/mdx/rehype-code-meta";
+import rehypeSearchSections, { type SearchSection } from "@/mdx/rehype-search-sections";
 import {
   Accordion,
   AccordionGroup,
@@ -93,6 +94,40 @@ export type LoadedPage = {
 };
 
 /**
+ * Compiles one .mdx source with the site's MDX pipeline. When `searchSink` is
+ * given, the page's heading-delimited text sections are appended to it.
+ */
+export async function evaluatePage(source: string, searchSink?: SearchSection[]): Promise<LoadedPage> {
+  const site = getSiteConfig();
+  const iconLib = site.icons?.library ?? "fontawesome";
+  const components = {
+    ...mdxComponents,
+    Card: (props: any) => <Card iconLibrary={iconLib} {...props} />,
+  };
+  const searchPlugins: Array<[typeof rehypeSearchSections, { sink: SearchSection[] }]> = searchSink
+    ? [[rehypeSearchSections, { sink: searchSink }]]
+    : [];
+
+  const { content, frontmatter } = await evaluate({
+    source,
+    components,
+    options: {
+      parseFrontmatter: true,
+      mdxOptions: {
+        remarkPlugins: [
+          remarkGfm,
+          remarkMath,
+          [remarkSmartypants, { dashes: false, ellipses: false, backticks: false }],
+        ],
+        rehypePlugins: [rehypeSlug, ...searchPlugins, rehypeKatex, rehypeCodeMeta],
+      },
+    },
+  });
+
+  return { content, frontmatter: frontmatter as PageFrontmatter };
+}
+
+/**
  * Reads and compiles one .mdx page. Cached per request so generateMetadata
  * and the page component (both calling this for the same slug) only pay
  * for one actual MDX compile.
@@ -106,30 +141,6 @@ export const loadPage = cache(
     } catch {
       return null;
     }
-
-    const site = getSiteConfig();
-    const iconLib = site.icons?.library ?? "fontawesome";
-    const components = {
-      ...mdxComponents,
-      Card: (props: any) => <Card iconLibrary={iconLib} {...props} />,
-    };
-
-    const { content, frontmatter } = await evaluate({
-      source,
-      components,
-      options: {
-        parseFrontmatter: true,
-        mdxOptions: {
-          remarkPlugins: [
-            remarkGfm,
-            remarkMath,
-            [remarkSmartypants, { dashes: false, ellipses: false, backticks: false }],
-          ],
-          rehypePlugins: [rehypeSlug, rehypeKatex, rehypeCodeMeta],
-        },
-      },
-    });
-
-    return { content, frontmatter: frontmatter as PageFrontmatter };
+    return evaluatePage(source);
   }
 );
