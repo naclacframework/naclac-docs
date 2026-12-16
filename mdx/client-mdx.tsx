@@ -33,6 +33,22 @@ import {
   Warning,
 } from "./mdx-components";
 import { CodeGroup, Pre } from "./code-blocks";
+import {
+  Badge,
+  Danger,
+  ExampleBlock,
+  Expandable,
+  FramedContent,
+  Icon,
+  Panel,
+  ParamField,
+  ResponseField,
+  Tile,
+  Tooltip,
+  Tree,
+  UpdateEntry,
+  Visibility,
+} from "./extra-components";
 
 const SCOPE = { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState };
 
@@ -72,6 +88,21 @@ export function ClientMdx({
       Tip,
       Warning,
       Check,
+      Danger,
+      Badge,
+      Expandable,
+      Frame: FramedContent,
+      Icon: (props: any) => <Icon iconLibrary={iconLibrary} {...props} />,
+      Panel,
+      ParamField,
+      ResponseField,
+      RequestExample: ExampleBlock,
+      ResponseExample: ExampleBlock,
+      Tile,
+      Tooltip,
+      Tree,
+      Update: UpdateEntry,
+      Visibility,
       pre: Pre,
       h2: H2,
       h3: H3,

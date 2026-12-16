@@ -30,6 +30,24 @@ import {
   Check,
 } from "@/mdx/mdx-components";
 import { CodeGroup, Pre } from "@/mdx/code-blocks";
+import {
+  Badge,
+  Danger,
+  ExampleBlock,
+  Expandable,
+  FramedContent,
+  Icon,
+  Panel,
+  ParamField,
+  ResponseField,
+  Tile,
+  Tooltip,
+  TreeFile,
+  TreeFolder,
+  TreeRoot,
+  UpdateEntry,
+  Visibility,
+} from "@/mdx/extra-components";
 import { CONTENT_DIR } from "./config";
 import { slugToFile, getSiteConfig } from "./nav";
 import { parseSnippetImports } from "./snippets";
@@ -48,6 +66,12 @@ function Table(props: ComponentProps<"table">) {
     </div>
   );
 }
+
+function Tree(props: ComponentProps<typeof TreeRoot>) {
+  return <TreeRoot {...props} />;
+}
+Tree.Folder = TreeFolder;
+Tree.File = TreeFile;
 
 // Built here (a server file), not inside the "use client" module — a plain
 // object grouping multiple client-component references, when exported
@@ -70,6 +94,20 @@ const mdxComponents: NonNullable<Parameters<typeof evaluate>[0]["components"]> =
   Tip,
   Warning,
   Check,
+  Danger,
+  Badge,
+  Expandable,
+  Frame: FramedContent,
+  Panel,
+  ParamField,
+  ResponseField,
+  RequestExample: ExampleBlock,
+  ResponseExample: ExampleBlock,
+  Tile,
+  Tooltip,
+  Tree,
+  Update: UpdateEntry,
+  Visibility,
   pre: Pre,
   h2: H2,
   h3: H3,
@@ -120,6 +158,7 @@ export async function evaluatePage(
     ...mdxComponents,
     ...snippets,
     Card: (props: any) => <Card iconLibrary={iconLib} {...props} />,
+    Icon: (props: any) => <Icon iconLibrary={iconLib} {...props} />,
   };
   const searchPlugins: Array<[typeof rehypeSearchSections, { sink: SearchSection[] }]> = searchSink
     ? [[rehypeSearchSections, { sink: searchSink }]]
