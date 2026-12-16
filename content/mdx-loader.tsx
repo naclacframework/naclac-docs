@@ -1,18 +1,20 @@
 import fs from "node:fs";
 import { cache, type ComponentProps, type ReactElement } from "react";
 import { evaluate } from "next-mdx-remote-client/rsc";
+import { serialize } from "next-mdx-remote-client/serialize";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkSmartypants from "remark-smartypants";
 import rehypeSlug from "rehype-slug";
 import rehypeKatex from "rehype-katex";
+import { ClientMdx } from "@/mdx/client-mdx";
 import rehypeCodeMeta from "@/mdx/rehype-code-meta";
 import rehypeSearchSections, { type SearchSection } from "@/mdx/rehype-search-sections";
 import {
   Accordion,
   AccordionGroup,
   Card,
-  Columns,
+  CardGroup,
   H2,
   H3,
   Info,
@@ -28,17 +30,6 @@ import {
 } from "@/mdx/mdx-components";
 import { CodeGroup, Pre } from "@/mdx/code-blocks";
 import { slugToFile, getSiteConfig } from "./nav";
-
-function CardGroup({ className, ...props }: ComponentProps<typeof Columns>) {
-  return (
-    <Columns
-      {...props}
-      className={
-        "card-group gap-y-0 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))]!" + (className ? ` ${className}` : "")
-      }
-    />
-  );
-}
 
 function Table(props: ComponentProps<"table">) {
   if (getSiteConfig().theme === "mint") {
@@ -94,10 +85,24 @@ export type LoadedPage = {
 };
 
 /**
- * Compiles one .mdx source with the site's MDX pipeline. When `searchSink` is
- * given, the page's heading-delimited text sections are appended to it.
+ * True when the MDX source declares its own components with a top-level
+ * `export` (outside fenced code). Those pages are rendered in the browser.
  */
-export async function evaluatePage(source: string, searchSink?: SearchSection[]): Promise<LoadedPage> {
+export function definesInlineComponents(source: string): boolean {
+  const outsideFences = source.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, "");
+  return /^export\s/m.test(outsideFences);
+}
+
+/**
+ * Compiles one .mdx source with the site's MDX pipeline; `sourceName` names
+ * the page in the error thrown when it does not compile. When `searchSink`
+ * is given, the page's heading-delimited text sections are appended to it.
+ */
+export async function evaluatePage(
+  source: string,
+  sourceName: string,
+  searchSink?: SearchSection[]
+): Promise<LoadedPage> {
   const site = getSiteConfig();
   const iconLib = site.icons?.library ?? "fontawesome";
   const components = {
@@ -107,22 +112,41 @@ export async function evaluatePage(source: string, searchSink?: SearchSection[])
   const searchPlugins: Array<[typeof rehypeSearchSections, { sink: SearchSection[] }]> = searchSink
     ? [[rehypeSearchSections, { sink: searchSink }]]
     : [];
+  const mdxOptions: NonNullable<NonNullable<Parameters<typeof evaluate>[0]["options"]>["mdxOptions"]> = {
+    remarkPlugins: [
+      remarkGfm,
+      remarkMath,
+      [remarkSmartypants, { dashes: false, ellipses: false, backticks: false }],
+    ],
+    rehypePlugins: [rehypeSlug, ...searchPlugins, rehypeKatex, rehypeCodeMeta],
+  };
 
-  const { content, frontmatter } = await evaluate({
+  if (definesInlineComponents(source)) {
+    const result = await serialize({ source, options: { parseFrontmatter: true, mdxOptions } });
+    if ("error" in result) {
+      throw new Error(`Could not compile ${sourceName}: ${result.error.message}`);
+    }
+    return {
+      content: (
+        <ClientMdx
+          compiledSource={result.compiledSource}
+          frontmatter={result.frontmatter}
+          iconLibrary={iconLib}
+          theme={site.theme}
+        />
+      ),
+      frontmatter: result.frontmatter as PageFrontmatter,
+    };
+  }
+
+  const { content, frontmatter, error } = await evaluate({
     source,
     components,
-    options: {
-      parseFrontmatter: true,
-      mdxOptions: {
-        remarkPlugins: [
-          remarkGfm,
-          remarkMath,
-          [remarkSmartypants, { dashes: false, ellipses: false, backticks: false }],
-        ],
-        rehypePlugins: [rehypeSlug, ...searchPlugins, rehypeKatex, rehypeCodeMeta],
-      },
-    },
+    options: { parseFrontmatter: true, mdxOptions },
   });
+  if (error) {
+    throw new Error(`Could not compile ${sourceName}: ${error.message}`);
+  }
 
   return { content, frontmatter: frontmatter as PageFrontmatter };
 }
@@ -141,6 +165,6 @@ export const loadPage = cache(
     } catch {
       return null;
     }
-    return evaluatePage(source);
+    return evaluatePage(source, `${slug?.join("/") || "index"}.mdx`);
   }
 );

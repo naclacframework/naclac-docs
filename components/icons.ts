@@ -14,6 +14,6 @@ export function anchorIconUrl(icon: string | undefined, iconLibrary: string): st
     return `https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/solid/${icon}.svg`;
   }
   throw new Error(
-    `Naclac Error: docs.json icons.library "${iconLibrary}" is not supported. Use "fontawesome" or "lucide".`
+    `docs.json icons.library "${iconLibrary}" is not supported. Use "fontawesome" or "lucide".`
   );
 }

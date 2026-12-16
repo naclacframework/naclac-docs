@@ -101,7 +101,7 @@ responsive on desktop / tablet / phone for every page.
 
 - `content/nav.ts`: themes `luma | sequoia | mint`; missing/unknown theme,
   missing/invalid colours, incomplete `navbar.primary` button, incomplete
-  `navbar.links` entries now throw `Naclac Error:` messages. Mint/sequoia
+  `navbar.links` entries now throw errors. Mint/sequoia
   grays derived from primary.
 - New `components/mint/`: `navbar.tsx`, `sidebar.tsx`, `toc.tsx`,
   `page-parts.tsx` (page header, content wrapper, pagination, footer);
@@ -204,7 +204,7 @@ Known, intentionally different: search bar wider (no "Ask Assistant").
   one. Final fix: Turbopack loader rule in `next.config.mjs` →
   `mdx/keep-indent-loader.cjs` replaces the package's `dedent` module with
   one that only trims blank leading/trailing lines (throws a
-  `Naclac Error:` if the module's export shape changes). The earlier
+  an error if the module's export shape changes). The earlier
   "\n"-prefix workaround was removed. Verify after rebuild: the 8 blocks
   above keep their indentation (hosted Mintlify renders them indented).
 - Height sweep (before these fixes): migrating 0, others −23…−52 (= footer
@@ -592,11 +592,69 @@ Compared closed navbar, "More actions" menu, navigation drawer, search
   fallback to page-title search.
 - Not matched: "Ask Assistant" button inside the dialog.
 
+## Search verified live (2026-12-11)
+
+- `/search-index.json`: 47 pages, 571 sections, 392 KB.
+- Desktop 1366 dialog: x=356, y=54, width 640; empty query 62 px tall;
+  no-result state 366 px tall with "No results for “zzzzq”"; results with
+  `#` / page icons, pink matches and footer hints; Arrow keys move the
+  highlight, Enter opens the heading (scrolled to it). Phone 390: dialog at
+  16 px / 22 px like hosted.
+- Differences found and fixed (not deployed): result limit was 10 (hosted
+  shows 6 in both samples seen); first breadcrumb used the sidebar title
+  (hosted uses the page's `title`); the index now stores the frontmatter
+  `title`.
+- `getGithubStars` no longer returns null on failure: malformed URL, network
+  error, non-2xx status and unexpected body all throw. Renderer errors carry
+  no "Naclac" prefix (that prefix is reserved for the framework itself).
+  null only when docs.json has no GitHub link.
+- Browser automation stalled repeatedly on this machine while free RAM was
+  about 300 MB; layout of the dialog measured 2 ms, so those stalls were not
+  caused by the page.
+
+## Inline components and MDX errors (2026-12-16, written, not deployed)
+
+- docs-mint gained `benchmarks.mdx`, which declares `export const BenchChart`
+  (uses `useState` and click handlers). Server-side `evaluate` cannot run
+  that, so pages with a top-level `export` outside code fences are now
+  compiled with `serialize` and rendered by the client component
+  `mdx/client-mdx.tsx` (`MDXClient`), with React hooks in scope and the same
+  component map; a render error shows an alert in the page. All other pages
+  stay server rendered.
+- `next-mdx-remote-client`'s `evaluate` returns `{ content: <empty div>,
+  error }` instead of throwing when a page does not compile. The old code
+  ignored `error`, so a page with any MDX/math syntax problem rendered
+  blank with no message (very likely the earlier swiv "mechanics page shows
+  nothing" bug). `evaluatePage` now throws `Could not compile <page>.mdx:
+  <reason>`, so the build fails and names the page. Expect pages that were
+  silently blank to start failing builds until fixed.
+- `CardGroup` moved into `mdx/mdx-components.tsx` (shared by server and
+  client maps).
+- The CLI's Markdown export (`lib/page-markdown.mjs`) failed the whole build
+  on `<BenchChart>` ("not supported in Markdown export"), the likely Vercel
+  error. It now blanks top-level `export const|let|var|function|class`
+  statements (bracket/string/template aware) and omits the page's own
+  self-closing components from the `.md` (they have no Markdown form); a
+  page component with children, or an unsupported `export` form, is an
+  error naming file and line. Checked against benchmarks.mdx: 5965 chars, no
+  chart code, all sections and steps kept.
+
+## Inter bundled (2026-12-16)
+
+- A build failed because `next/font/google` could not reach
+  fonts.googleapis.com. Inter is now a local font: `app/fonts/inter/
+  InterVariable.woff2` (352 KB, downloaded from the official rsms/inter
+  repository) with its SIL OFL 1.1 licence beside it, loaded through
+  `next/font/local` like Paper Mono. Builds no longer need the network for
+  fonts. The variable font keeps the `cv02/cv03/cv04/cv11` features the
+  page CSS enables.
+
 ## In progress
 
-- Deploy the page action menu fix and re-measure its width (expect 276.7).
-- Deploy search; verify the index file, results for "pda", "rent exempt",
-  "zzzzq" and the empty state against hosted at 1366 and 390.
+- Deploy inline components + MDX error reporting; build docs-mint and
+  swiv-docs locally to find pages that now fail.
+- Deploy the search title/limit fix and the star count change.
+- swiv-docs (`sequoia`): it built with the new search; smoke test pending.
 - swiv-docs (`sequoia`) regression check: needs a local build of
   `website/swiv-docs` (no reference or deployment known).
 - Search rewrite awaiting a decision (see above).

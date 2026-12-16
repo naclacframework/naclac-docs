@@ -167,7 +167,7 @@ function resolveContextualOptions(options: string[] | undefined): ContextualOpti
     } else if (!warnedOptions.has(option)) {
       warnedOptions.add(option);
       console.warn(
-        `Naclac Warning: contextual option "${option}" is not supported by this renderer and is not shown. Supported: ${CONTEXTUAL_OPTIONS.join(", ")}.`
+        `Warning: contextual option "${option}" is not supported by this renderer and is not shown. Supported: ${CONTEXTUAL_OPTIONS.join(", ")}.`
       );
     }
   }
@@ -180,13 +180,13 @@ export type DocsTheme = (typeof SUPPORTED_THEMES)[number];
 function resolveTheme(theme: string | undefined): DocsTheme {
   if (theme === undefined) {
     throw new Error(
-      `Naclac Error: docs.json has no "theme". Set it to one of: ${SUPPORTED_THEMES.join(", ")}.`
+      `docs.json has no "theme". Set it to one of: ${SUPPORTED_THEMES.join(", ")}.`
     );
   }
   const match = SUPPORTED_THEMES.find((t) => t === theme);
   if (!match) {
     throw new Error(
-      `Naclac Error: docs.json theme "${theme}" is not supported. Use one of: ${SUPPORTED_THEMES.join(", ")}.`
+      `docs.json theme "${theme}" is not supported. Use one of: ${SUPPORTED_THEMES.join(", ")}.`
     );
   }
   return match;
@@ -197,7 +197,7 @@ function requireColor(field: string, value: string | undefined): string | undefi
   const rgb = hexToRgb(value);
   if (rgb === null) {
     throw new Error(
-      `Naclac Error: docs.json ${field} "${value}" is not a colour. Use #rgb, #rrggbb or rgb(r, g, b).`
+      `docs.json ${field} "${value}" is not a colour. Use #rgb, #rrggbb or rgb(r, g, b).`
     );
   }
   return rgb;
@@ -334,7 +334,7 @@ function build() {
   const primaryRgb = requireColor("colors.primary", docsJson.colors?.primary);
   if (primaryRgb === undefined) {
     throw new Error(
-      `Naclac Error: docs.json has no colors.primary. Add it, e.g. "colors": { "primary": "#16A34A" }.`
+      `docs.json has no colors.primary. Add it, e.g. "colors": { "primary": "#16A34A" }.`
     );
   }
   const lightRgb = requireColor("colors.light", docsJson.colors?.light) ?? primaryRgb;
@@ -384,7 +384,7 @@ function build() {
     const { label, href } = docsJson.navbar.primary;
     if (!label || !href) {
       throw new Error(
-        `Naclac Error: docs.json navbar.primary of type "button" needs both "label" and "href".`
+        `docs.json navbar.primary of type "button" needs both "label" and "href".`
       );
     }
     primaryButtonObj = { label, href };
@@ -410,7 +410,7 @@ function build() {
     navbarLinks: (docsJson.navbar?.links ?? []).map((link) => {
       if (!link.label || !link.href) {
         throw new Error(
-          `Naclac Error: every docs.json navbar.links entry needs "label" and "href". Fix the entry: ${JSON.stringify(link)}.`
+          `Every docs.json navbar.links entry needs "label" and "href". Fix the entry: ${JSON.stringify(link)}.`
         );
       }
       return { label: link.label, href: link.href };
@@ -452,29 +452,41 @@ export function getSiteConfig(): SiteConfig {
   return build().site;
 }
 
-/** Live GitHub star count for the repo linked in docs.json's navbar —
- * confirmed present on the real site (design-audit.md "Top nav"), never
- * implemented until now. Public, unauthenticated endpoint; cached for an
- * hour so normal traffic doesn't re-fetch per request. Returns null on any
- * failure (rate limit, network, private/missing repo) rather than
- * throwing — a star count is decoration, not something that should be able
- * to break the page. */
+/** Live GitHub star count for the repo linked in docs.json's navbar.
+ * Returns null only when no GitHub link is configured; every failure
+ * (malformed URL, network, non-2xx status, unexpected body) throws. Public,
+ * unauthenticated endpoint, cached for an hour. */
 export async function getGithubStars(url: string | undefined): Promise<number | null> {
   if (!url) return null;
   const match = /github\.com\/([^/]+)\/([^/]+)/.exec(url);
-  if (!match) return null;
+  if (!match) {
+    throw new Error(
+      `docs.json navbar.primary href "${url}" is not a github.com/<owner>/<repo> URL. Fix the href.`
+    );
+  }
 
+  const repo = `${match[1]}/${match[2]}`;
+  let res: Response;
   try {
-    const res = await fetch(`https://api.github.com/repos/${match[1]}/${match[2]}`, {
+    res = await fetch(`https://api.github.com/repos/${repo}`, {
       headers: { Accept: "application/vnd.github+json" },
       next: { revalidate: 3600 },
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { stargazers_count?: unknown };
-    return typeof data.stargazers_count === "number" ? data.stargazers_count : null;
-  } catch {
-    return null;
+  } catch (err) {
+    throw new Error(
+      `Could not reach api.github.com for the star count of ${repo} (${err instanceof Error ? err.message : String(err)}). Check the network and rebuild.`
+    );
   }
+  if (!res.ok) {
+    throw new Error(
+      `GitHub returned HTTP ${res.status} for ${repo}. Check that the repo exists and is public, then rebuild; HTTP 403 means rate limited.`
+    );
+  }
+  const data = (await res.json()) as { stargazers_count?: unknown };
+  if (typeof data.stargazers_count !== "number") {
+    throw new Error(`GitHub's response for ${repo} has no stargazers_count number. Rebuild later.`);
+  }
+  return data.stargazers_count;
 }
 
 function titleFromId(id: string): string {

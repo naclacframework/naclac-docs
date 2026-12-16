@@ -22,7 +22,7 @@ export function dedent(text) {
 module.exports = function keepIndentLoader(source) {
   if (!EXPECTED_EXPORT.test(source)) {
     throw new Error(
-      "Naclac Error: @mintlify/components dedent module changed shape and can no longer be replaced. Update mdx/keep-indent-loader.cjs for the new version."
+      "@mintlify/components dedent module changed shape and can no longer be replaced. Update mdx/keep-indent-loader.cjs for the new version."
     );
   }
   return REPLACEMENT;

@@ -86,7 +86,7 @@ function Logo({ site, imageClassName, textClassName }: { site: SiteConfig; image
 function tabHref(tab: NavTab): string {
   const first = tab.groups[0]?.pages[0];
   if (!first) {
-    throw new Error(`Naclac Error: tab "${tab.tab}" has no pages. Add a page to one of its groups in docs.json.`);
+    throw new Error(`Tab "${tab.tab}" has no pages. Add a page to one of its groups in docs.json.`);
   }
   return first.id === "index" ? "/" : `/${first.slug.join("/")}`;
 }
@@ -117,7 +117,7 @@ export function MintNavbar({
 
   const activeTab = tabs.find((t) => t.tab === currentTab);
   if (!activeTab) {
-    throw new Error(`Naclac Error: current tab "${currentTab}" is not in docs.json navigation.`);
+    throw new Error(`Current tab "${currentTab}" is not in docs.json navigation.`);
   }
   const activeSlug = currentSlugKey || "index";
   const currentGroup = activeTab.groups.find((g) =>

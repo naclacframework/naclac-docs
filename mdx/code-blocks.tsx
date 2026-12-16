@@ -51,13 +51,13 @@ export function CodeGroup({ children }: { children?: ReactNode }) {
         pre && isValidElement<CodeElementProps>(pre.props.children) ? pre.props.children : null;
       if (!code) {
         throw new Error(
-          "Naclac Error: <CodeGroup> children must be fenced code blocks. Remove other elements from the group."
+          "<CodeGroup> children must be fenced code blocks. Remove other elements from the group."
         );
       }
       const block = readFence(code.props);
       if (!block.meta.filename) {
         throw new Error(
-          "Naclac Error: a code block inside <CodeGroup> has no tab label. Add it after the language, e.g. ```rust Anchor."
+          "A code block inside <CodeGroup> has no tab label. Add it after the language, e.g. ```rust Anchor."
         );
       }
       return block;

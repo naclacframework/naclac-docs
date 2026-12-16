@@ -20,9 +20,9 @@ export async function buildSearchIndex(): Promise<SearchIndexEntry[]> {
   for (const page of getFlatPages()) {
     const source = fs.readFileSync(slugToFile(page.slug), "utf-8");
     const sections: SearchSection[] = [];
-    await evaluatePage(source, sections);
+    const { frontmatter } = await evaluatePage(source, `${page.id}.mdx`, sections);
     entries.push({
-      title: page.title,
+      title: frontmatter.title ?? page.title,
       description: page.description ?? null,
       href: page.id === "index" ? "/" : `/${page.slug.join("/")}`,
       tab: page.tab,

@@ -450,6 +450,10 @@ export function TopNav({
         />
       </header>
 
+      {site.theme === "sequoia" && (
+        <Search pages={pages} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger />
+      )}
+
       {/* Portaled Mobile Sidebar Drawer */}
       <MobileSidebarDrawer
         open={sidebarDrawerOpen}

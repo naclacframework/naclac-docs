@@ -12,7 +12,7 @@ import type { FlatPage } from "@/content/nav";
 import type { SearchIndexEntry } from "@/content/search-index";
 import { queryTerms, searchIndex, type SearchHit } from "./search-engine";
 
-const RESULT_LIMIT = 10;
+const RESULT_LIMIT = 6;
 const INDEX_URL = "/search-index.json";
 
 let indexRequest: Promise<SearchIndexEntry[]> | null = null;

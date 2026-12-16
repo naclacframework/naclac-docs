@@ -19,7 +19,7 @@ function lineList(spec: string, source: string): string {
     const range = /^(\d+)(?:-(\d+))?$/.exec(part);
     if (!range) {
       throw new Error(
-        `Naclac Error: code block option "${source}" has an invalid line range "${part}". Use e.g. {1,3-5}.`
+        `Code block option "${source}" has an invalid line range "${part}". Use e.g. {1,3-5}.`
       );
     }
     const start = Number(range[1]);
@@ -58,7 +58,7 @@ export function parseFenceMeta(meta: string | undefined): FenceMeta {
   const unknown = /(?:^|\s)(\w+=\S+|\{[^}]*\})/.exec(rest);
   if (unknown) {
     throw new Error(
-      `Naclac Error: code block option "${unknown[1]}" is not supported. Supported: icon, highlight, focus, lines, wrap, expandable.`
+      `Code block option "${unknown[1]}" is not supported. Supported: icon, highlight, focus, lines, wrap, expandable.`
     );
   }
 

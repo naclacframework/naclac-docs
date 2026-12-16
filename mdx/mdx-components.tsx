@@ -30,6 +30,17 @@ export { Accordion, Card, Columns, Note, Tabs, Tip, Warning, Info };
 
 export const Check = Tip;
 
+export function CardGroup({ className, ...props }: ComponentProps<typeof Columns>) {
+  return (
+    <Columns
+      {...props}
+      className={
+        "card-group gap-y-0 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))]!" + (className ? ` ${className}` : "")
+      }
+    />
+  );
+}
+
 
 // Static sub-properties (Accordion.Group, Steps.Item, Tabs.Item) must be
 // pulled out and re-exported individually here, in the same module scope
