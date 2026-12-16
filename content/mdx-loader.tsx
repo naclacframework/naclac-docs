@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { cache, type ComponentProps, type ReactElement } from "react";
 import { evaluate } from "next-mdx-remote-client/rsc";
 import { serialize } from "next-mdx-remote-client/serialize";
@@ -29,7 +30,9 @@ import {
   Check,
 } from "@/mdx/mdx-components";
 import { CodeGroup, Pre } from "@/mdx/code-blocks";
+import { CONTENT_DIR } from "./config";
 import { slugToFile, getSiteConfig } from "./nav";
+import { parseSnippetImports } from "./snippets";
 
 function Table(props: ComponentProps<"table">) {
   if (getSiteConfig().theme === "mint") {
@@ -101,12 +104,21 @@ export function definesInlineComponents(source: string): boolean {
 export async function evaluatePage(
   source: string,
   sourceName: string,
-  searchSink?: SearchSection[]
+  searchSink?: SearchSection[],
+  scope: Record<string, unknown> = {},
+  importStack: string[] = []
 ): Promise<LoadedPage> {
   const site = getSiteConfig();
   const iconLib = site.icons?.library ?? "fontawesome";
+  const parsed = parseSnippetImports(source, sourceName);
+  source = parsed.source;
+  const stack = [...importStack, sourceName];
+  const snippets = Object.fromEntries(
+    parsed.imports.map(({ local, name }) => [local, snippetComponent(name, sourceName, stack)])
+  );
   const components = {
     ...mdxComponents,
+    ...snippets,
     Card: (props: any) => <Card iconLibrary={iconLib} {...props} />,
   };
   const searchPlugins: Array<[typeof rehypeSearchSections, { sink: SearchSection[] }]> = searchSink
@@ -122,6 +134,9 @@ export async function evaluatePage(
   };
 
   if (definesInlineComponents(source)) {
+    if (parsed.imports.length > 0) {
+      throw new Error(`${sourceName}: a page that defines its own components cannot import snippets yet.`);
+    }
     const result = await serialize({ source, options: { parseFrontmatter: true, mdxOptions } });
     if ("error" in result) {
       throw new Error(`Could not compile ${sourceName}: ${result.error.message}`);
@@ -142,13 +157,35 @@ export async function evaluatePage(
   const { content, frontmatter, error } = await evaluate({
     source,
     components,
-    options: { parseFrontmatter: true, mdxOptions },
+    options: { parseFrontmatter: true, mdxOptions, scope },
   });
   if (error) {
     throw new Error(`Could not compile ${sourceName}: ${error.message}`);
   }
 
   return { content, frontmatter: frontmatter as PageFrontmatter };
+}
+
+/**
+ * Component for one imported snippet: renders the snippet's MDX with the
+ * props it is used with available to it as variables. `importerName` and
+ * `stack` name the importing files in the errors for a missing snippet or an
+ * import cycle.
+ */
+function snippetComponent(name: string, importerName: string, stack: string[]) {
+  return async function Snippet(props: Record<string, unknown>) {
+    if (stack.includes(name)) {
+      throw new Error(`Snippet import cycle: ${[...stack, name].join(" -> ")}.`);
+    }
+    let text: string;
+    try {
+      text = fs.readFileSync(path.join(CONTENT_DIR, name), "utf-8");
+    } catch {
+      throw new Error(`${importerName}: snippet ${name} does not exist.`);
+    }
+    const scope = Object.fromEntries(Object.entries(props).filter(([key]) => key !== "children"));
+    return (await evaluatePage(text, name, undefined, scope, stack)).content;
+  };
 }
 
 /**

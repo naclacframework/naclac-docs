@@ -292,7 +292,7 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   for (const id of pages) {
     let markdown;
     try {
-      markdown = pageToMarkdown(fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8"), `${id}.mdx`, pages);
+      markdown = pageToMarkdown(fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8"), `${id}.mdx`, pages, contentDir);
     } catch (error) {
       if (error instanceof MarkdownExportError) fail(error.message);
       throw error;
