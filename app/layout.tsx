@@ -5,7 +5,7 @@ import { getSiteConfig } from "@/content/nav";
 import "./globals.css";
 
 const inter = localFont({
-  src: "./fonts/inter/InterVariable.woff2",
+  src: "./fonts/inter/Inter-Variable-latin.woff2",
   variable: "--font-inter",
   weight: "100 900",
   display: "swap",

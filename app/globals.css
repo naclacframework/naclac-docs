@@ -562,6 +562,37 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   margin-top: 0.5rem;
   margin-bottom: 0.5rem;
 }
+:root[data-docs-theme="mint"] [role="tabpanel"][class*="overflow-x-auto"],
+:root[data-docs-theme="mint"] .code-block-background[class*="overflow-x-auto"] {
+  scrollbar-width: none;
+}
+:where(:root[data-docs-theme="mint"]) select {
+  appearance: none;
+  color: inherit;
+  line-height: inherit;
+}
+:where(:root[data-docs-theme="mint"]) details.accordion > summary {
+  padding: 0.875rem 1.25rem;
+}
+:where(:root[data-docs-theme="mint"]) details.accordion > summary > div:nth-child(2) {
+  display: flex;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin-right: 0.75rem;
+}
+:where(:root[data-docs-theme="mint"]) details.accordion > summary > div:nth-child(2) > svg {
+  display: block;
+}
+:where(:root[data-docs-theme="mint"]) details.accordion > summary p {
+  line-height: 1.5rem;
+}
+:where(:root[data-docs-theme="mint"]) details.accordion > [role="region"] {
+  margin: 0;
+  padding: 0 1.25rem 0.875rem;
+}
 [data-component-part="card-icon"] > svg {
   display: block;
 }

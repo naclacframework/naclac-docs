@@ -42,3 +42,7 @@ next-env.d.ts
 
 scratch/
 pnpm-lock.yaml
+
+# local notes and agent files; only the README is published
+*.md
+!README.md
