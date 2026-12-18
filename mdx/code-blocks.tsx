@@ -4,6 +4,7 @@
 
 import { Children, isValidElement, type ReactNode } from "react";
 import { parseFenceMeta } from "./fence-meta";
+import { MermaidDiagram } from "./mermaid-diagram";
 import { CodeBlockView, CodeGroupView, type CodeBlockData } from "./mdx-components";
 
 type CodeElementProps = {
@@ -34,7 +35,9 @@ export function Pre({ children }: { children?: ReactNode }) {
   if (!isValidElement<CodeElementProps>(children)) {
     return <pre>{children}</pre>;
   }
-  return <CodeBlockView {...readFence(children.props)} />;
+  const block = readFence(children.props);
+  if (block.language === "mermaid") return <MermaidDiagram chart={block.code} />;
+  return <CodeBlockView {...block} />;
 }
 
 /**

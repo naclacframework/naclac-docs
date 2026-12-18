@@ -32,6 +32,10 @@ import {
 import { CodeGroup, Pre } from "@/mdx/code-blocks";
 import {
   Badge,
+  Column,
+  ColorItem,
+  ColorRoot,
+  ColorRow,
   Danger,
   ExampleBlock,
   Expandable,
@@ -39,6 +43,7 @@ import {
   Icon,
   Panel,
   ParamField,
+  Prompt,
   ResponseField,
   Tile,
   Tooltip,
@@ -48,6 +53,7 @@ import {
   UpdateEntry,
   Visibility,
 } from "@/mdx/extra-components";
+import { treeChildren } from "@/mdx/tree-list";
 import { CONTENT_DIR } from "./config";
 import { slugToFile, getSiteConfig } from "./nav";
 import { parseSnippetImports } from "./snippets";
@@ -67,11 +73,17 @@ function Table(props: ComponentProps<"table">) {
   );
 }
 
-function Tree(props: ComponentProps<typeof TreeRoot>) {
-  return <TreeRoot {...props} />;
+function Tree({ children, ...props }: ComponentProps<typeof TreeRoot>) {
+  return <TreeRoot {...props}>{treeChildren(children)}</TreeRoot>;
 }
 Tree.Folder = TreeFolder;
 Tree.File = TreeFile;
+
+function Color(props: ComponentProps<typeof ColorRoot>) {
+  return <ColorRoot {...props} />;
+}
+Color.Row = ColorRow;
+Color.Item = ColorItem;
 
 // Built here (a server file), not inside the "use client" module — a plain
 // object grouping multiple client-component references, when exported
@@ -85,6 +97,9 @@ const mdxComponents: NonNullable<Parameters<typeof evaluate>[0]["components"]> =
   CardGroup,
   CodeGroup,
   Columns: CardGroup,
+  Column,
+  Color,
+  Prompt,
   Steps,
   Step: StepItem,
   Tabs,
@@ -106,6 +121,7 @@ const mdxComponents: NonNullable<Parameters<typeof evaluate>[0]["components"]> =
   Tile,
   Tooltip,
   Tree,
+  FileTree: Tree,
   Update: UpdateEntry,
   Visibility,
   pre: Pre,

@@ -6,6 +6,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
   Badge,
+  Color,
   Danger,
   Expandable,
   Frame,
@@ -40,6 +41,16 @@ export function Tooltip({
     </BaseTooltip>
   );
 }
+
+export const ColorRoot = Color;
+export const ColorRow = Color.Row;
+export const ColorItem = Color.Item;
+
+export function Column({ children }: { children?: ReactNode }) {
+  return <div>{children}</div>;
+}
+
+export { Prompt } from "./prompt";
 
 export const TreeRoot = Tree;
 export const TreeFolder = Tree.Folder;

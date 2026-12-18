@@ -33,8 +33,13 @@ import {
   Warning,
 } from "./mdx-components";
 import { CodeGroup, Pre } from "./code-blocks";
+import { treeChildren } from "./tree-list";
 import {
   Badge,
+  Column,
+  ColorItem,
+  ColorRoot,
+  ColorRow,
   Danger,
   ExampleBlock,
   Expandable,
@@ -42,13 +47,28 @@ import {
   Icon,
   Panel,
   ParamField,
+  Prompt,
   ResponseField,
   Tile,
   Tooltip,
-  Tree,
+  TreeFile,
+  TreeFolder,
+  TreeRoot,
   UpdateEntry,
   Visibility,
 } from "./extra-components";
+
+const Tree = Object.assign(
+  ({ children, ...props }: ComponentProps<typeof TreeRoot>) => (
+    <TreeRoot {...props}>{treeChildren(children)}</TreeRoot>
+  ),
+  { Folder: TreeFolder, File: TreeFile }
+);
+
+const Color = Object.assign((props: ComponentProps<typeof ColorRoot>) => <ColorRoot {...props} />, {
+  Row: ColorRow,
+  Item: ColorItem,
+});
 
 const SCOPE = { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState };
 
@@ -79,6 +99,9 @@ export function ClientMdx({
       CardGroup,
       CodeGroup,
       Columns: CardGroup,
+      Column,
+      Color,
+      Prompt,
       Steps,
       Step: StepItem,
       Tabs,
@@ -101,6 +124,7 @@ export function ClientMdx({
       Tile,
       Tooltip,
       Tree,
+      FileTree: Tree,
       Update: UpdateEntry,
       Visibility,
       pre: Pre,
