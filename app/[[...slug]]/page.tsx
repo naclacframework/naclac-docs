@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { allSlugs, findAdjacentPages, findGroupFirstPage, findPageMeta, getSiteConfig } from "@/content/nav";
+import { allSlugs, findAdjacentPages, findRedirect, findGroupFirstPage, findPageMeta, getSiteConfig } from "@/content/nav";
 import { loadPage } from "@/content/mdx-loader";
 import { ContextMenu } from "@/components/context-menu";
 import { Feedback } from "@/components/feedback";
@@ -31,6 +31,17 @@ export default async function DocPage({
   params,
 }: DocPageProps) {
   const { slug } = await params;
+  const moved = findRedirect(slug);
+  if (moved) {
+    return (
+      <>
+        <meta httpEquiv="refresh" content={`0;url=${moved.destination}`} />
+        <p>
+          This page has moved to <a href={moved.destination}>{moved.destination}</a>.
+        </p>
+      </>
+    );
+  }
   const page = await loadPage(slug);
   if (!page) notFound();
 

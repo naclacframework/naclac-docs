@@ -3,6 +3,8 @@ import path from "node:path";
 import { CONTENT_DIR } from "./config";
 import { readFrontmatter } from "./frontmatter";
 import { normalizeNavigation } from "./navigation.mjs";
+import type { RedirectPattern } from "./redirect-match";
+import { getRedirects, type Redirect, type Redirects } from "./redirects";
 
 export type AnchorItem = {
   anchor: string;
@@ -12,6 +14,7 @@ export type AnchorItem = {
 
 type DocsJson = {
   name: string;
+  redirects?: unknown;
   theme?: string;
   description?: string;
   favicon?: string;
@@ -552,5 +555,19 @@ export function slugToFile(slug: string[] | undefined): string {
  * base route of an optional catch-all segment), not `undefined`. */
 export function allSlugs(): { slug: string[] }[] {
   const pages = getFlatPages().map((p) => ({ slug: p.slug }));
-  return [{ slug: [] }, ...pages];
+  const redirects = getSiteRedirects().exact.map((r) => ({ slug: r.slug }));
+  return [{ slug: [] }, ...pages, ...redirects];
+}
+
+export function getSiteRedirects(): Redirects {
+  return getRedirects(readDocsJson(), new Set(getFlatPages().map((p) => p.id)));
+}
+
+export function findRedirect(slug: string[] | undefined): Redirect | undefined {
+  const key = slugKey(slug);
+  return getSiteRedirects().exact.find((r) => r.slug.join("/") === key);
+}
+
+export function getPatternRedirects(): RedirectPattern[] {
+  return getSiteRedirects().patterns;
 }
