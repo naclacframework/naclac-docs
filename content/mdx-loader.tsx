@@ -56,7 +56,7 @@ import {
 import { treeChildren } from "@/mdx/tree-list";
 import { CONTENT_DIR } from "./config";
 import { slugToFile, getSiteConfig } from "./nav";
-import { parseSnippetImports } from "./snippets";
+import { parseSnippetImports, readJsxSnippets } from "./snippets";
 
 function Table(props: ComponentProps<"table">) {
   if (getSiteConfig().theme === "mint") {
@@ -166,6 +166,9 @@ export async function evaluatePage(
   const iconLib = site.icons?.library ?? "fontawesome";
   const parsed = parseSnippetImports(source, sourceName);
   source = parsed.source;
+  if (parsed.jsx.length > 0) {
+    source = `${source}\n\n${readJsxSnippets(parsed.jsx, sourceName, CONTENT_DIR)}\n`;
+  }
   const stack = [...importStack, sourceName];
   const snippets = Object.fromEntries(
     parsed.imports.map(({ local, name }) => [local, snippetComponent(name, sourceName, stack)])
