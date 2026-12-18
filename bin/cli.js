@@ -7,6 +7,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { normalizeNavigation } from "../content/navigation.mjs";
 import { MarkdownExportError, pageToMarkdown } from "../lib/page-markdown.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -251,20 +252,6 @@ function commonAncestor(a, b) {
   return shared.length <= 1 ? path.parse(a).root : shared.join(path.sep);
 }
 
-function collectPageIds(node, ids) {
-  if (Array.isArray(node)) {
-    node.forEach((item) => collectPageIds(item, ids));
-  } else if (node && typeof node === "object") {
-    for (const [key, value] of Object.entries(node)) {
-      if (key === "pages" && Array.isArray(value)) {
-        value.forEach((page) => (typeof page === "string" ? ids.add(page) : collectPageIds(page, ids)));
-      } else {
-        collectPageIds(value, ids);
-      }
-    }
-  }
-}
-
 const MARKDOWN_MANIFEST = ".naclac-markdown.json";
 
 function generateMarkdownPages(contentDir, workspaceDir) {
@@ -272,7 +259,14 @@ function generateMarkdownPages(contentDir, workspaceDir) {
     .map((name) => path.join(contentDir, name))
     .find((candidate) => fs.existsSync(candidate));
   const ids = new Set(["index"]);
-  collectPageIds(JSON.parse(fs.readFileSync(configPath, "utf-8")).navigation, ids);
+  const docsConfig = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+  let navigation;
+  try {
+    navigation = normalizeNavigation(docsConfig.navigation, docsConfig.name);
+  } catch (error) {
+    fail(`${path.basename(configPath)}: ${error.message}`);
+  }
+  for (const tab of navigation.tabs) for (const group of tab.groups) for (const id of group.pages) ids.add(id);
 
   const pages = new Set();
   for (const id of ids) {

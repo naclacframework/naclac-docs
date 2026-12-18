@@ -13,12 +13,33 @@ import {
   Panel,
   Property,
   Tile,
-  Tooltip,
+  Tooltip as BaseTooltip,
   Tree,
   Update,
 } from "@mintlify/components";
 
-export { Badge, Danger, Expandable, Icon, Panel, Tile, Tooltip, Tree };
+export { Badge, Danger, Expandable, Icon, Panel, Tile, Tree };
+
+export function Tooltip({
+  tip,
+  headline,
+  cta,
+  href,
+  children,
+}: {
+  tip?: string;
+  headline?: string;
+  cta?: string;
+  href?: string;
+  children?: ReactNode;
+}) {
+  if (!tip) throw new Error('<Tooltip> needs a "tip" prop with the tooltip text.');
+  return (
+    <BaseTooltip description={tip} title={headline} cta={cta} href={href}>
+      {children}
+    </BaseTooltip>
+  );
+}
 
 export const TreeRoot = Tree;
 export const TreeFolder = Tree.Folder;

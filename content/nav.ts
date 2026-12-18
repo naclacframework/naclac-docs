@@ -2,18 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CONTENT_DIR } from "./config";
 import { readFrontmatter } from "./frontmatter";
-
-type DocsJsonPage = string;
-
-type DocsJsonGroup = {
-  group: string;
-  pages: DocsJsonPage[];
-};
-
-type DocsJsonTab = {
-  tab: string;
-  groups: DocsJsonGroup[];
-};
+import { normalizeNavigation } from "./navigation.mjs";
 
 export type AnchorItem = {
   anchor: string;
@@ -66,8 +55,7 @@ type DocsJson = {
     global?: {
       anchors?: AnchorItem[];
     };
-    tabs: DocsJsonTab[];
-  };
+  } & Record<string, unknown>;
 };
 
 export type ThemeCssVariables = {
@@ -425,7 +413,10 @@ function build() {
 
   const flatPages: FlatPage[] = [];
 
-  const tabs: NavTab[] = docsJson.navigation.tabs.map((tab) => ({
+  const normalized = normalizeNavigation(docsJson.navigation, docsJson.name);
+  for (const note of normalized.notes) console.warn(`Warning: ${note}`);
+
+  const tabs: NavTab[] = normalized.tabs.map((tab) => ({
     tab: tab.tab,
     groups: tab.groups.map((group) => ({
       group: group.group,
