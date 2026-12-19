@@ -167,6 +167,7 @@ function resolveContextualOptions(options: string[] | undefined): ContextualOpti
 
 export const SUPPORTED_THEMES = ["luma", "sequoia", "mint"] as const;
 export type DocsTheme = (typeof SUPPORTED_THEMES)[number];
+const MINTLIFY_THEMES = ["mint", "maple", "palm", "willow", "linden", "almond", "aspen", "sequoia", "luma"];
 
 function resolveTheme(theme: string | undefined): DocsTheme {
   if (theme === undefined) {
@@ -176,8 +177,9 @@ function resolveTheme(theme: string | undefined): DocsTheme {
   }
   const match = SUPPORTED_THEMES.find((t) => t === theme);
   if (!match) {
+    const known = MINTLIFY_THEMES.some((t) => t === theme);
     throw new Error(
-      `docs.json theme "${theme}" is not supported. Use one of: ${SUPPORTED_THEMES.join(", ")}.`
+      `docs.json theme "${theme}" ${known ? "is a Mintlify theme this renderer does not support yet" : "is not a theme"}. Use one of: ${SUPPORTED_THEMES.join(", ")}.`
     );
   }
   return match;

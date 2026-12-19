@@ -5,13 +5,13 @@ export function Sidebar({
   tab,
   currentSlugKey,
   anchors = [],
-  theme = "luma",
+  theme,
   iconLibrary = "fontawesome",
 }: {
   tab: NavTab;
   currentSlugKey: string;
   anchors?: AnchorItem[];
-  theme?: "luma" | "sequoia";
+  theme: "luma" | "sequoia";
   iconLibrary?: string;
 }) {
   const isSequoia = theme === "sequoia";

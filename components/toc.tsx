@@ -13,7 +13,7 @@ function headingText(el: HTMLElement): string {
   return clone.textContent?.trim() || "";
 }
 
-export function Toc({ theme = "luma" }: { theme?: "luma" | "sequoia" }) {
+export function Toc({ theme }: { theme: "luma" | "sequoia" }) {
   const isLuma = theme === "luma";
   const pathname = usePathname();
   const [headings, setHeadings] = useState<Heading[]>([]);

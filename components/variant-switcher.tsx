@@ -78,3 +78,26 @@ export function VariantSwitcher({ switcher }: { switcher: Switcher }) {
     </div>
   );
 }
+
+export function VariantList({ switcher, onNavigate }: { switcher: Switcher; onNavigate: () => void }) {
+  return (
+    <div className="mt-2 flex flex-col gap-1 border-t border-gray-100 pt-3 dark:border-gray-800" data-component-part="variant-list">
+      {switcher.options.map((option, index) => (
+        <Link
+          key={option.label}
+          href={option.href}
+          onClick={onNavigate}
+          aria-current={index === switcher.current ? "true" : undefined}
+          className={
+            "py-1 text-base font-medium no-underline! transition-colors " +
+            (index === switcher.current
+              ? "text-primary dark:text-primary-light"
+              : "text-gray-700 hover:text-primary dark:text-gray-300 dark:hover:text-primary-light")
+          }
+        >
+          {optionLabel(switcher.kind, option.label)}
+        </Link>
+      ))}
+    </div>
+  );
+}

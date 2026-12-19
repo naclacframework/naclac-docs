@@ -18,6 +18,9 @@ import {
 } from "./theme-toggle";
 
 const THEME_OPTIONS: ThemePreference[] = ["system", "light", "dark"];
+import { VariantList } from "./variant-switcher";
+import type { Switcher } from "@/content/nav";
+
 const MINT_SWITCH_ICONS = themeIcons("size-3.5");
 
 export function MobileNavbarMenu({
@@ -28,6 +31,7 @@ export function MobileNavbarMenu({
   githubUrl,
   stars,
   links = [],
+  switcher = null,
 }: {
   open: boolean;
   onClose: () => void;
@@ -36,6 +40,7 @@ export function MobileNavbarMenu({
   githubUrl?: string;
   stars?: number | null;
   links?: Array<{ label: string; href: string }>;
+  switcher?: Switcher | null;
 }) {
   const [mounted, setMounted] = useState(false);
 
@@ -114,6 +119,8 @@ export function MobileNavbarMenu({
           })}
         </div>
 
+        {switcher && <VariantList switcher={switcher} onNavigate={onClose} />}
+
         {links.length > 0 && (
           <div className="mt-2 pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-col gap-1">
             {links.map((link) => (
@@ -177,10 +184,12 @@ export function MintMobileNavbarMenu({
   open,
   onClose,
   links,
+  switcher = null,
 }: {
   open: boolean;
   onClose: () => void;
   links: Array<{ label: string; href: string }>;
+  switcher?: Switcher | null;
 }) {
   const [mounted, setMounted] = useState(false);
 
@@ -239,6 +248,7 @@ export function MintMobileNavbarMenu({
                 </li>
               ))}
             </ul>
+            {switcher && <VariantList switcher={switcher} onNavigate={onClose} />}
           </nav>
         </div>
       </div>
@@ -257,7 +267,7 @@ export function MobileSidebarDrawer({
   siteName,
   logo,
   anchors = [],
-  theme = "luma",
+  theme,
   iconLibrary = "fontawesome",
 }: {
   open: boolean;
@@ -269,7 +279,7 @@ export function MobileSidebarDrawer({
   siteName?: string;
   logo?: { light?: string; dark?: string };
   anchors?: AnchorItem[];
-  theme?: DocsTheme;
+  theme: DocsTheme;
   iconLibrary?: string;
 }) {
   const [mounted, setMounted] = useState(false);

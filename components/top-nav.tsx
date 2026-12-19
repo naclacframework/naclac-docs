@@ -362,7 +362,7 @@ export function TopNav({
                       }}
                     />
                   </button>
-                  {site.navbarLinks && site.navbarLinks.length > 0 && (
+                  {((site.navbarLinks && site.navbarLinks.length > 0) || switcher !== null) && (
                     <button
                       type="button"
                       id="mobile-navbar-toggle"
@@ -453,6 +453,7 @@ export function TopNav({
           currentTab={currentTab}
           githubUrl={site.githubUrl}
           stars={stars}
+          switcher={switcher}
         />
       </header>
 

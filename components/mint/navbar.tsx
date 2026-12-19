@@ -245,7 +245,7 @@ export function MintNavbar({
                     <span className="sr-only">Search...</span>
                     <Icon name="search" className="size-4 [&_path]:[stroke-width:2]" />
                   </button>
-                  {mobileMenuLinks.length > 0 && (
+                  {(mobileMenuLinks.length > 0 || switcher !== null) && (
                     <button
                       type="button"
                       aria-label="More actions"
@@ -321,6 +321,7 @@ export function MintNavbar({
           open={navbarMenuOpen}
           onClose={() => setNavbarMenuOpen(false)}
           links={mobileMenuLinks}
+          switcher={switcher}
         />
       </header>
 
