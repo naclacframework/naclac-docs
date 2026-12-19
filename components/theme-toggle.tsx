@@ -2,9 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-export type ThemePreference = "system" | "light" | "dark";
+import { THEME_STORAGE_KEY, type ThemePreference } from "./theme-bootstrap";
 
-export const THEME_STORAGE_KEY = "theme";
+export { THEME_STORAGE_KEY };
+export type { ThemePreference };
 
 function resolveTheme(pref: ThemePreference): "light" | "dark" {
   if (pref === "system") {
@@ -22,10 +23,12 @@ export function applyTheme(pref: ThemePreference) {
 }
 
 export function readStoredTheme(): ThemePreference {
-  return (
-    (window.localStorage.getItem(THEME_STORAGE_KEY) as ThemePreference | null) ??
-    "system"
-  );
+  const { appearanceDefault, appearanceStrict } = document.documentElement.dataset;
+  if (appearanceDefault !== "system" && appearanceDefault !== "light" && appearanceDefault !== "dark") {
+    throw new Error("The page is missing its appearance default.");
+  }
+  if (appearanceStrict === "true") return appearanceDefault;
+  return (window.localStorage.getItem(THEME_STORAGE_KEY) as ThemePreference | null) ?? appearanceDefault;
 }
 
 const DEFAULT_ICON_CLASS =
@@ -109,15 +112,13 @@ const OPTIONS: { pref: ThemePreference; label: string }[] = [
   { pref: "dark", label: "Dark" },
 ];
 
-export function ThemeToggle({ variant = "pill" }: { variant?: "pill" | "plain" }) {
+export function ThemeToggle({ variant = "pill", strict }: { variant?: "pill" | "plain"; strict: boolean }) {
   const [pref, setPref] = useState<ThemePreference>("system");
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const stored =
-      (window.localStorage.getItem(THEME_STORAGE_KEY) as ThemePreference | null) ??
-      "system";
+    const stored = readStoredTheme();
     setPref(stored);
     applyTheme(stored);
   }, []);
@@ -151,6 +152,8 @@ export function ThemeToggle({ variant = "pill" }: { variant?: "pill" | "plain" }
   const menuId = useId();
   const triggerIcons = variant === "plain" ? MINT_TRIGGER_ICONS : THEME_ICONS;
   const menuIcons = variant === "plain" ? MINT_MENU_ICONS : THEME_ICONS;
+
+  if (strict) return null;
 
   return (
     <div ref={rootRef} className="relative">
@@ -223,17 +226,3 @@ export function ThemeToggle({ variant = "pill" }: { variant?: "pill" | "plain" }
     </div>
   );
 }
-
-/** Inline script string, injected in the root layout's <head> so the
- * correct theme class is applied before first paint (no flash). */
-export const themeBootstrapScript = `
-(function () {
-  try {
-    var pref = localStorage.getItem('${THEME_STORAGE_KEY}') || 'system';
-    var resolved = pref === 'system'
-      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-      : pref;
-    document.documentElement.classList.add(resolved);
-  } catch (e) {}
-})();
-`;

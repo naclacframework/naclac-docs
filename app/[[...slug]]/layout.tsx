@@ -9,6 +9,7 @@ import { MintNavbar } from "@/components/mint/navbar";
 import { MintSidebar } from "@/components/mint/sidebar";
 import { MintToc } from "@/components/mint/toc";
 import { MintFooter } from "@/components/mint/page-parts";
+import { SiteBanner } from "@/components/site-banner";
 
 interface DocsLayoutProps {
   children: React.ReactNode;
@@ -35,6 +36,7 @@ export default async function DocsLayout({
         className="relative antialiased text-gray-500 dark:text-gray-400 min-h-screen"
         style={{ "--topbar-tabs-height": tabs.length > 1 ? "3rem" : "0rem" } as React.CSSProperties}
       >
+        {site.banner && <SiteBanner banner={site.banner} />}
         <MintNavbar
           tabs={tabs}
           currentTab={currentTab.tab}
@@ -62,7 +64,7 @@ export default async function DocsLayout({
                     className="relative grow box-border flex-col w-full mx-auto px-1 lg:pl-[5.7rem] lg:-ml-12 xl:w-[calc(100%-28rem)] lg:max-w-[calc(var(--content-width,100vw)+5.95rem)]"
                   >
                     {children}
-                    <MintFooter socials={site.footer?.socials} />
+                    <MintFooter socials={site.footer?.socials} links={site.footer?.links} />
                   </div>
                 </div>
               </main>
@@ -81,6 +83,7 @@ export default async function DocsLayout({
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-[radial-gradient(ellipse_60%_50%_at_50%_-20%,rgb(var(--primary)_/_0.08),transparent)] dark:bg-[radial-gradient(ellipse_60%_50%_at_50%_-20%,rgb(var(--primary)_/_0.12),transparent)]"
         />
       )}
+      {site.banner && <SiteBanner banner={site.banner} />}
       <TopNav
         tabs={tabs}
         currentTab={currentTab.tab}
@@ -115,7 +118,7 @@ export default async function DocsLayout({
           }
         >
           <PageTransition>{children}</PageTransition>
-          <Footer socials={site.footer?.socials} />
+          <Footer socials={site.footer?.socials} links={site.footer?.links} />
         </main>
         <Toc theme={site.theme} />
       </div>

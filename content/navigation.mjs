@@ -49,7 +49,7 @@ function tabsOf(node, defaultName, notes, where) {
     const chosen = node[key].find((entry) => entry.default === true) ?? node[key][0];
     if (!isObject(chosen)) throw new Error(`${where}: ${key} needs at least one entry.`);
     if (chosen.$ref !== undefined) {
-      throw new Error(`${where}.${key}: "$ref" entries are only supported at the top level of "navigation".`);
+      throw new Error(`${where}.${key}: unresolved "$ref".`);
     }
     const ignored = node[key]
       .filter((entry) => entry !== chosen)
@@ -81,27 +81,14 @@ function tabsOf(node, defaultName, notes, where) {
   return groups.length > 0 ? [{ tab: defaultName, groups }] : [];
 }
 
-function resolveEntry(entry, readRef, where) {
-  if (!isObject(entry)) throw new Error(`${where}: must be an object.`);
-  if (entry.$ref === undefined) return entry;
-  if (typeof readRef !== "function") {
-    throw new Error(`${where}: "$ref" entries cannot be read here.`);
-  }
-  const loaded = readRef(entry.$ref, where);
-  if (!isObject(loaded)) throw new Error(`${where}: "${entry.$ref}" must contain an object.`);
-  return loaded;
-}
-
 /**
  * Returns `{ kind, variants, defaultIndex, tabs, notes }`. `kind` is
  * "languages", "versions", "products" or null; `variants` lists each choice
  * as `{ label, tabs }` (one variant labelled with the site name when there is
- * no switcher); `tabs` are the tabs of the default variant. `readRef(path,
- * where)` loads the JSON file of a `$ref` entry and must throw when it
- * cannot. Throws when the navigation is malformed or a variant lists no
+ * no switcher); `tabs` are the tabs of the default variant. Throws when the navigation is malformed or a variant lists no
  * pages.
  */
-export function normalizeNavigation(navigation, siteName, readRef) {
+export function normalizeNavigation(navigation, siteName) {
   if (!isObject(navigation)) throw new Error('docs.json needs a "navigation" object.');
   const notes = [];
 
@@ -116,12 +103,13 @@ export function normalizeNavigation(navigation, siteName, readRef) {
   if (navigation[key].length === 0) throw new Error(`navigation.${key} needs at least one entry.`);
   const variants = navigation[key].map((raw, index) => {
     const where = `navigation.${key}[${index}]`;
-    const entry = resolveEntry(raw, readRef, where);
+    if (!isObject(raw)) throw new Error(`${where}: must be an object.`);
+    const entry = raw;
     const label = entry[labelKey];
     if (typeof label !== "string") throw new Error(`${where}: needs a "${labelKey}" name.`);
     const tabs = tabsOf(entry, label, notes, `navigation.${key}[${label}]`);
     if (tabs.length === 0) throw new Error(`navigation.${key}[${label}] lists no pages.`);
-    return { label, tabs, isDefault: raw.default === true || entry.default === true };
+    return { label, tabs, isDefault: entry.default === true };
   });
   const labels = variants.map((variant) => variant.label);
   const repeated = labels.find((label, index) => labels.indexOf(label) !== index);

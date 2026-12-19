@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CONTENT_DIR } from "./config";
 import { readFrontmatter } from "./frontmatter";
+import { loadDocsJson } from "./docs-json.mjs";
 import { normalizeNavigation, type NavigationKind } from "./navigation.mjs";
 import type { RedirectPattern } from "./redirect-match";
 import { getRedirects, type Redirect, type Redirects } from "./redirects";
@@ -17,7 +18,11 @@ type DocsJson = {
   redirects?: unknown;
   theme?: string;
   description?: string;
-  favicon?: string;
+  favicon?: unknown;
+  appearance?: unknown;
+  seo?: { metatags?: unknown };
+  banner?: unknown;
+  variables?: unknown;
   colors?: {
     primary?: string;
     light?: string;
@@ -39,6 +44,7 @@ type DocsJson = {
   logo?: string | {
     light?: string;
     dark?: string;
+    href?: string;
   };
   navbar?: {
     links?: Array<{ label?: string; href: string }>;
@@ -50,6 +56,7 @@ type DocsJson = {
   };
   footer?: {
     socials?: Record<string, string>;
+    links?: unknown;
   };
   contextual?: {
     options?: string[];
@@ -77,11 +84,138 @@ export type ThemeCssVariables = {
   gray950: string;
 };
 
+export type FooterColumn = { header?: string; items: { label: string; href: string }[] };
+
+export type Banner = {
+  content: string;
+  dismissible: boolean;
+  type: "info" | "warning" | "critical";
+  color?: { light?: string; dark?: string };
+};
+
+function plainObject(value: unknown, setting: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error(`docs.json "${setting}" must be an object.`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function resolveFavicon(value: unknown): SiteConfigFavicon {
+  if (value === undefined || typeof value === "string") return value;
+  const pair = plainObject(value, "favicon");
+  if (typeof pair.light !== "string" || typeof pair.dark !== "string") {
+    throw new Error('docs.json "favicon" as an object needs both "light" and "dark" paths.');
+  }
+  return { light: pair.light, dark: pair.dark };
+}
+
+function resolveAppearance(value: unknown): SiteConfig["appearance"] {
+  if (value === undefined) return { default: "system", strict: false };
+  const raw = plainObject(value, "appearance");
+  const mode = raw.default ?? "system";
+  if (mode !== "system" && mode !== "light" && mode !== "dark") {
+    throw new Error('docs.json "appearance.default" must be "system", "light" or "dark".');
+  }
+  if (raw.strict !== undefined && typeof raw.strict !== "boolean") {
+    throw new Error('docs.json "appearance.strict" must be true or false.');
+  }
+  return { default: mode, strict: raw.strict === true };
+}
+
+function resolveMetatags(value: unknown): Record<string, string> {
+  if (value === undefined) return {};
+  const raw = plainObject(value, "seo.metatags");
+  for (const [name, content] of Object.entries(raw)) {
+    if (typeof content !== "string") throw new Error(`docs.json "seo.metatags.${name}" must be a string.`);
+  }
+  return raw as Record<string, string>;
+}
+
+const SOCIAL_KEYS = ["x", "website", "facebook", "youtube", "discord", "slack", "github", "linkedin", "instagram", "hacker-news", "medium", "telegram", "twitter", "x-twitter", "earth-americas", "bluesky", "threads", "reddit", "podcast"];
+
+function resolveFooterSocials(value: unknown): Record<string, string> | undefined {
+  if (value === undefined) return undefined;
+  const raw = plainObject(value, "footer.socials");
+  for (const [key, href] of Object.entries(raw)) {
+    if (!SOCIAL_KEYS.includes(key)) {
+      throw new Error(`docs.json "footer.socials.${key}" is not a supported platform. Use one of: ${SOCIAL_KEYS.join(", ")}.`);
+    }
+    if (typeof href !== "string") throw new Error(`docs.json "footer.socials.${key}" must be a URL string.`);
+  }
+  return raw as Record<string, string>;
+}
+
+function resolveFooterLinks(value: unknown): FooterColumn[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new Error('docs.json "footer.links" must be a list of columns.');
+  if (value.length > 4) throw new Error('docs.json "footer.links" allows at most 4 columns.');
+  return value.map((column, index) => {
+    const where = `docs.json "footer.links[${index}]"`;
+    const raw = plainObject(column, `footer.links[${index}]`);
+    if (!Array.isArray(raw.items) || raw.items.length === 0) throw new Error(`${where} needs an "items" list.`);
+    if (raw.header !== undefined && typeof raw.header !== "string") throw new Error(`${where} "header" must be a string.`);
+    return {
+      header: raw.header as string | undefined,
+      items: raw.items.map((item: unknown) => {
+        const entry = plainObject(item, `footer.links[${index}].items`);
+        if (typeof entry.label !== "string" || typeof entry.href !== "string") {
+          throw new Error(`${where} items need a "label" and an "href".`);
+        }
+        return { label: entry.label, href: entry.href };
+      }),
+    };
+  });
+}
+
+function resolveBanner(value: unknown): Banner | undefined {
+  if (value === undefined) return undefined;
+  const raw = plainObject(value, "banner");
+  if (typeof raw.content !== "string" || raw.content === "") throw new Error('docs.json "banner" needs a "content" string.');
+  const type = raw.type ?? "info";
+  if (type !== "info" && type !== "warning" && type !== "critical") {
+    throw new Error('docs.json "banner.type" must be "info", "warning" or "critical".');
+  }
+  if (raw.dismissible !== undefined && typeof raw.dismissible !== "boolean") {
+    throw new Error('docs.json "banner.dismissible" must be true or false.');
+  }
+  let color: Banner["color"];
+  if (raw.color !== undefined) {
+    const pair = plainObject(raw.color, "banner.color");
+    for (const mode of ["light", "dark"] as const) {
+      if (pair[mode] !== undefined && (typeof pair[mode] !== "string" || !/^#[0-9a-fA-F]{3,8}$/.test(pair[mode] as string))) {
+        throw new Error(`docs.json "banner.color.${mode}" must be a hex colour like #1d4ed8.`);
+      }
+    }
+    color = { light: pair.light as string | undefined, dark: pair.dark as string | undefined };
+  }
+  return { content: raw.content, dismissible: raw.dismissible === true, type, color };
+}
+
+function resolveVariables(value: unknown): Record<string, string> {
+  if (value === undefined) return {};
+  const raw = plainObject(value, "variables");
+  return Object.fromEntries(
+    Object.entries(raw).map(([name, content]) => {
+      if (!/^[\w.-]+$/.test(name)) throw new Error(`docs.json variable name "${name}" may only use letters, numbers, _, . and -.`);
+      if (typeof content !== "string" && typeof content !== "number") {
+        throw new Error(`docs.json variable "${name}" must be a string or a number.`);
+      }
+      return [name, String(content)];
+    })
+  );
+}
+
+type SiteConfigFavicon = string | { light: string; dark: string } | undefined;
+
 export type SiteConfig = {
   name: string;
   theme: DocsTheme;
   description?: string;
-  favicon?: string;
+  favicon?: string | { light: string; dark: string };
+  appearance: { default: "system" | "light" | "dark"; strict: boolean };
+  metatags: Record<string, string>;
+  banner?: Banner;
+  variables: Record<string, string>;
   githubUrl?: string;
   colors: {
     primaryRgb: string;
@@ -92,6 +226,7 @@ export type SiteConfig = {
   logo?: {
     light?: string;
     dark?: string;
+    href?: string;
   };
   primaryButton?: {
     label: string;
@@ -101,6 +236,7 @@ export type SiteConfig = {
   anchors: AnchorItem[];
   footer?: {
     socials?: Record<string, string>;
+    links?: FooterColumn[];
   };
   icons?: {
     library?: "lucide" | "fontawesome" | string;
@@ -304,11 +440,7 @@ function readCustomCss(): string | undefined {
 }
 
 function readDocsJson(): DocsJson {
-  const docsPath = path.join(CONTENT_DIR, "docs.json");
-  const mintPath = path.join(CONTENT_DIR, "mint.json");
-  const resolved = fs.existsSync(docsPath) ? docsPath : mintPath;
-  const raw = fs.readFileSync(resolved, "utf-8");
-  return JSON.parse(raw) as DocsJson;
+  return loadDocsJson(CONTENT_DIR) as DocsJson;
 }
 
 type NavVariant = {
@@ -325,21 +457,6 @@ let cached: {
   owner: Map<string, number>;
   site: SiteConfig;
 } | null = null;
-
-function readNavigationRef(ref: string, where: string): unknown {
-  const root = path.resolve(CONTENT_DIR);
-  const file = path.resolve(root, ref);
-  if (!file.startsWith(root + path.sep)) {
-    throw new Error(`docs.json ${where}: "${ref}" points outside the docs folder.`);
-  }
-  let text: string;
-  try {
-    text = fs.readFileSync(file, "utf-8");
-  } catch {
-    throw new Error(`docs.json ${where}: "${ref}" does not exist.`);
-  }
-  return JSON.parse(text);
-}
 
 function build() {
   if (process.env.NODE_ENV === "production" && cached) return cached;
@@ -410,7 +527,11 @@ function build() {
     name: docsJson.name,
     theme,
     description: docsJson.description,
-    favicon: docsJson.favicon,
+    favicon: resolveFavicon(docsJson.favicon),
+    appearance: resolveAppearance(docsJson.appearance),
+    metatags: resolveMetatags(docsJson.seo?.metatags),
+    banner: resolveBanner(docsJson.banner),
+    variables: resolveVariables(docsJson.variables),
     githubUrl:
       docsJson.navbar?.primary?.type === "github"
         ? docsJson.navbar.primary.href
@@ -432,14 +553,14 @@ function build() {
       return { label: link.label, href: link.href };
     }),
     anchors: docsJson.navigation?.global?.anchors ?? [],
-    footer: docsJson.footer,
+    footer: docsJson.footer ? { socials: resolveFooterSocials(docsJson.footer.socials), links: resolveFooterLinks(docsJson.footer.links) } : undefined,
     icons: docsJson.icons,
     styling: docsJson.styling,
     contextualOptions: resolveContextualOptions(docsJson.contextual?.options),
     customCss: readCustomCss(),
   };
 
-  const normalized = normalizeNavigation(docsJson.navigation, docsJson.name, readNavigationRef);
+  const normalized = normalizeNavigation(docsJson.navigation, docsJson.name);
   for (const note of normalized.notes) console.warn(`Warning: ${note}`);
 
   const owner = new Map<string, number>();

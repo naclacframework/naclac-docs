@@ -5,8 +5,7 @@ export type NavigationKind = "languages" | "versions" | "products";
 
 export function normalizeNavigation(
   navigation: unknown,
-  siteName: string,
-  readRef?: (path: string, where: string) => unknown
+  siteName: string
 ): {
   kind: NavigationKind | null;
   variants: NormalizedVariant[];

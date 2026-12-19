@@ -913,3 +913,13 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
   table-layout: fixed;
   width: 100%;
 }
+
+:root[data-banner-dismissed] [data-component-part="banner"] {
+  display: none;
+}
+.banner-light-override {
+  background-color: var(--banner-light);
+}
+:root.dark .banner-dark-override {
+  background-color: var(--banner-dark);
+}

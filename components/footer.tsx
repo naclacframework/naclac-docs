@@ -1,7 +1,8 @@
 // File: website/naclac-docs/components/footer.tsx
 // Purpose: Renders documentation footer containing social channel links with Mintlify-matching styling.
 
-import type { SiteConfig } from "@/content/nav";
+import type { FooterColumn } from "@/content/nav";
+import { FooterLinks } from "./footer-links";
 
 const SOCIAL_ICON_MAP: Record<string, string> = {
   x: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/brands/x-twitter.svg",
@@ -11,17 +12,19 @@ const SOCIAL_ICON_MAP: Record<string, string> = {
   github: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/brands/github.svg",
   website: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/solid/earth-americas.svg",
   globe: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/solid/earth-americas.svg",
+  "earth-americas": "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/solid/earth-americas.svg",
+  podcast: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/solid/podcast.svg",
   linkedin: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/brands/linkedin.svg",
   youtube: "https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/brands/youtube.svg",
 };
 
 /** Renders the bottom page footer with configured social channel links using masked SVG icons. */
-export function Footer({ socials }: { socials?: Record<string, string> }) {
-  if (!socials || Object.keys(socials).length === 0) {
+export function Footer({ socials, links }: { socials?: Record<string, string>; links?: FooterColumn[] }) {
+  const entries = Object.entries(socials ?? {});
+  const hasLinks = links !== undefined && links.length > 0;
+  if (entries.length === 0 && !hasLinks) {
     return null;
   }
-
-  const entries = Object.entries(socials);
 
   return (
     <footer
@@ -60,6 +63,7 @@ export function Footer({ socials }: { socials?: Record<string, string> }) {
           );
         })}
       </div>
+      {hasLinks && <FooterLinks columns={links} />}
     </footer>
   );
 }

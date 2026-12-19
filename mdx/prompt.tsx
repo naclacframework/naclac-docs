@@ -3,6 +3,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { renderInlineMarkdown } from "./inline-markdown";
 
 const ACTIONS = ["copy", "cursor"] as const;
 
@@ -11,34 +12,6 @@ const OPEN_IN = [
   { name: "ChatGPT", url: (text: string) => `https://chat.openai.com/?q=${encodeURIComponent(text)}` },
   { name: "Cursor", url: (text: string) => `https://cursor.com/link/prompt?text=${encodeURIComponent(text)}` },
 ];
-
-const INLINE = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`/g;
-
-/** Renders the Markdown subset a Prompt description supports: links, bold, italic and inline code. */
-function renderDescription(text: string): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  let last = 0;
-  for (const match of text.matchAll(INLINE)) {
-    if (match.index > last) nodes.push(text.slice(last, match.index));
-    const key = nodes.length;
-    if (match[1] !== undefined) {
-      nodes.push(
-        <a key={key} href={match[2]} className="underline">
-          {match[1]}
-        </a>
-      );
-    } else if (match[3] !== undefined) {
-      nodes.push(<strong key={key}>{match[3]}</strong>);
-    } else if (match[4] !== undefined) {
-      nodes.push(<em key={key}>{match[4]}</em>);
-    } else {
-      nodes.push(<code key={key}>{match[5]}</code>);
-    }
-    last = match.index + match[0].length;
-  }
-  if (last < text.length) nodes.push(text.slice(last));
-  return nodes;
-}
 
 function elementText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) {
@@ -82,7 +55,7 @@ export function Prompt({
       className={`my-4 rounded-2xl border border-stone-200 p-4 dark:border-stone-800 ${className ?? ""}`}
       data-component-part="prompt"
     >
-      <p className="mb-2 text-sm font-medium text-stone-900 dark:text-stone-100">{renderDescription(description)}</p>
+      <p className="mb-2 text-sm font-medium text-stone-900 dark:text-stone-100">{renderInlineMarkdown(description)}</p>
       <div
         ref={body}
         className={`text-sm text-stone-600 dark:text-stone-400 ${expanded ? "" : "line-clamp-4"}`}

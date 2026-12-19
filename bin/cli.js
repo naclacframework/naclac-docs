@@ -7,6 +7,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
+import { checkSettings, loadDocsJson } from "../content/docs-json.mjs";
 import { normalizeNavigation } from "../content/navigation.mjs";
 import { MarkdownExportError, pageToMarkdown } from "../lib/page-markdown.mjs";
 
@@ -255,23 +256,18 @@ function commonAncestor(a, b) {
 const MARKDOWN_MANIFEST = ".naclac-markdown.json";
 
 function generateMarkdownPages(contentDir, workspaceDir) {
-  const configPath = ["docs.json", "mint.json"]
-    .map((name) => path.join(contentDir, name))
-    .find((candidate) => fs.existsSync(candidate));
   const ids = new Set(["index"]);
-  const docsConfig = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+  let docsConfig;
   let navigation;
   try {
-    navigation = normalizeNavigation(docsConfig.navigation, docsConfig.name, (ref, where) => {
-      const root = path.resolve(contentDir);
-      const file = path.resolve(root, ref);
-      if (!file.startsWith(root + path.sep)) throw new Error(`${where}: "${ref}" points outside the docs folder.`);
-      if (!fs.existsSync(file)) throw new Error(`${where}: "${ref}" does not exist.`);
-      return JSON.parse(fs.readFileSync(file, "utf-8"));
-    });
+    docsConfig = loadDocsJson(contentDir);
+    navigation = normalizeNavigation(docsConfig.navigation, docsConfig.name);
   } catch (error) {
-    fail(`${path.basename(configPath)}: ${error.message}`);
+    fail(error.message);
   }
+  const settings = checkSettings(docsConfig);
+  for (const warning of settings.warnings) console.warn(`Warning: ${warning}`);
+  if (settings.errors.length > 0) fail(settings.errors.join("\n"));
   for (const variant of navigation.variants) {
     for (const tab of variant.tabs) for (const group of tab.groups) for (const id of group.pages) ids.add(id);
   }
@@ -279,7 +275,7 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   const pages = new Set();
   for (const id of ids) {
     if (fs.existsSync(path.join(contentDir, `${id}.mdx`))) pages.add(id);
-    else if (id !== "index") fail(`${path.basename(configPath)} lists "${id}" but ${id}.mdx does not exist.`);
+    else if (id !== "index") fail(`docs.json lists "${id}" but ${id}.mdx does not exist.`);
   }
 
   const publicDir = path.join(workspaceDir, "public");
@@ -294,7 +290,7 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   for (const id of pages) {
     let markdown;
     try {
-      markdown = pageToMarkdown(fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8"), `${id}.mdx`, pages, contentDir);
+      markdown = pageToMarkdown(fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8"), `${id}.mdx`, pages, contentDir, docsConfig.variables);
     } catch (error) {
       if (error instanceof MarkdownExportError) fail(error.message);
       throw error;

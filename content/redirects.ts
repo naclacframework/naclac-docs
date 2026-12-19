@@ -1,9 +1,6 @@
 // Reads the `redirects` of docs.json: pages that moved. Exact sources are
 // served as pages that forward the visitor to the destination; sources with a
 // wildcard or parameter are matched by the 404 page in the browser.
-import fs from "node:fs";
-import path from "node:path";
-import { CONTENT_DIR } from "./config";
 import { validatePattern, type RedirectPattern } from "./redirect-match";
 
 export type Redirect = {
@@ -17,23 +14,6 @@ let cached: Redirects | null = null;
 
 function readList(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
-  if (typeof value === "object" && value !== null && typeof (value as { $ref?: unknown }).$ref === "string") {
-    const ref = (value as { $ref: string }).$ref;
-    const root = path.resolve(CONTENT_DIR);
-    const file = path.resolve(root, ref);
-    if (file !== root && !file.startsWith(root + path.sep)) {
-      throw new Error(`docs.json redirects: "${ref}" points outside the docs folder.`);
-    }
-    let text: string;
-    try {
-      text = fs.readFileSync(file, "utf-8");
-    } catch {
-      throw new Error(`docs.json redirects: "${ref}" does not exist.`);
-    }
-    const parsed: unknown = JSON.parse(text);
-    if (!Array.isArray(parsed)) throw new Error(`docs.json redirects: "${ref}" must contain a list.`);
-    return parsed;
-  }
   throw new Error('docs.json "redirects" must be a list of { "source", "destination" } entries.');
 }
 

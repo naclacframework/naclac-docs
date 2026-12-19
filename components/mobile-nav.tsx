@@ -269,6 +269,8 @@ export function MobileSidebarDrawer({
   anchors = [],
   theme,
   iconLibrary = "fontawesome",
+  appearanceStrict,
+  homeHref,
 }: {
   open: boolean;
   onClose: () => void;
@@ -276,11 +278,13 @@ export function MobileSidebarDrawer({
   currentTab?: string;
   tab: NavTab;
   currentSlugKey: string;
-  siteName?: string;
+  siteName: string;
   logo?: { light?: string; dark?: string };
   anchors?: AnchorItem[];
   theme: DocsTheme;
   iconLibrary?: string;
+  appearanceStrict: boolean;
+  homeHref: string;
 }) {
   const [mounted, setMounted] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>("system");
@@ -355,21 +359,22 @@ export function MobileSidebarDrawer({
           </button>
           <div className="scrollbar-common min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 pt-4 pb-12">
             <div className="flex items-center justify-between mb-6">
-              <Link href="/" onClick={onClose} className="select-none">
+              <Link href={homeHref} onClick={onClose} className="select-none">
                 <span className="sr-only">{siteName} home page</span>
                 {logo ? (
                   <>
                     {logo.light && (
-                      <img src={logo.light} alt={siteName ?? "Logo"} className="nav-logo w-auto relative object-contain shrink-0 block dark:hidden max-w-48 h-[26px]" />
+                      <img src={logo.light} alt={siteName} className="nav-logo w-auto relative object-contain shrink-0 block dark:hidden max-w-48 h-[26px]" />
                     )}
                     {logo.dark && (
-                      <img src={logo.dark} alt={siteName ?? "Logo"} className="nav-logo w-auto relative object-contain shrink-0 hidden dark:block max-w-48 h-[26px]" />
+                      <img src={logo.dark} alt={siteName} className="nav-logo w-auto relative object-contain shrink-0 hidden dark:block max-w-48 h-[26px]" />
                     )}
                   </>
                 ) : (
-                  <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-200">{siteName ?? "Naclac"}</span>
+                  <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-200">{siteName}</span>
                 )}
               </Link>
+              {!appearanceStrict && (
               <div className="relative flex h-[2.375rem] w-[6.5rem] items-center justify-between rounded-full border border-gray-200/70 p-1 hover:border-gray-200 dark:border-white/[0.07] dark:hover:border-white/10">
                 {THEME_OPTIONS.map((opt) => (
                   <button
@@ -389,6 +394,7 @@ export function MobileSidebarDrawer({
                   </button>
                 ))}
               </div>
+              )}
             </div>
 
             {tabs && tabs.length > 1 && (
@@ -531,7 +537,7 @@ export function MobileSidebarDrawer({
         {/* Drawer Header: Logo + Theme Toggle */}
         <div className="flex items-center justify-between shrink-0 touch-none border-b border-gray-100 dark:border-white/10 px-5 py-3">
           <Link
-            href="/"
+            href={homeHref}
             onClick={onClose}
             className="select-none flex items-center h-7"
           >
@@ -541,24 +547,25 @@ export function MobileSidebarDrawer({
                 {logo.light && (
                   <img
                     src={logo.light}
-                    alt={siteName ?? "Logo"}
+                    alt={siteName}
                     className="nav-logo w-auto h-6 object-contain block dark:hidden"
                   />
                 )}
                 {logo.dark && (
                   <img
                     src={logo.dark}
-                    alt={siteName ?? "Logo"}
+                    alt={siteName}
                     className="nav-logo w-auto h-6 object-contain hidden dark:block"
                   />
                 )}
               </>
             ) : (
               <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-200">
-                {siteName ?? "Naclac"}
+                {siteName}
               </span>
             )}
           </Link>
+          {!appearanceStrict && (
           <div className="flex items-center border border-gray-200 dark:border-white/10 rounded-full p-0.5 bg-gray-50 dark:bg-white/[0.04]">
             {THEME_OPTIONS.map((opt) => (
               <button
@@ -579,6 +586,7 @@ export function MobileSidebarDrawer({
               </button>
             ))}
           </div>
+          )}
         </div>
 
         {/* Tab Dropdown Selector */}

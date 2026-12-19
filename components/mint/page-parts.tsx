@@ -2,7 +2,8 @@
 // content, the previous/next links below it, and the site footer.
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { ContextualOption, FlatPage } from "@/content/nav";
+import type { ContextualOption, FlatPage, FooterColumn } from "@/content/nav";
+import { FooterLinks } from "@/components/footer-links";
 import { ContextMenu } from "@/components/context-menu";
 
 export function MintPageHeader({
@@ -119,6 +120,8 @@ const SOCIAL_ICONS: Record<string, string> = {
   x: "brands/x-twitter",
   twitter: "brands/x-twitter",
   website: "solid/earth-americas",
+  "earth-americas": "solid/earth-americas",
+  podcast: "solid/podcast",
 };
 
 function socialIconUrl(key: string): string {
@@ -126,7 +129,7 @@ function socialIconUrl(key: string): string {
   return `https://d3gk2c5xim1je2.cloudfront.net/fontawesome/v7.2.0/${path}.svg`;
 }
 
-export function MintFooter({ socials }: { socials?: Record<string, string> }) {
+export function MintFooter({ socials, links }: { socials?: Record<string, string>; links?: FooterColumn[] }) {
   const entries = Object.entries(socials ?? {});
   return (
     <footer
@@ -156,6 +159,7 @@ export function MintFooter({ socials }: { socials?: Record<string, string> }) {
           );
         })}
       </div>
+      {links && links.length > 0 && <FooterLinks columns={links} />}
     </footer>
   );
 }

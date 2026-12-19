@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { themeBootstrapScript } from "@/components/theme-toggle";
+import { themeBootstrapScript } from "@/components/theme-bootstrap";
 import { getSiteConfig } from "@/content/nav";
 import "./globals.css";
 
@@ -18,14 +18,27 @@ const paperMono = localFont({
   display: "swap",
 });
 
+function faviconIcons(favicon: ReturnType<typeof getSiteConfig>["favicon"]): Metadata["icons"] {
+  if (favicon === undefined) return undefined;
+  if (typeof favicon === "string") return { icon: favicon };
+  return {
+    icon: [
+      { url: favicon.light, media: "(prefers-color-scheme: light)" },
+      { url: favicon.dark, media: "(prefers-color-scheme: dark)" },
+    ],
+  };
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const site = getSiteConfig();
   return {
     title: site.name,
     description: site.description,
-    icons: { icon: site.favicon ?? "/favicon.ico" },
+    icons: faviconIcons(site.favicon),
   };
 }
+
+const PROPERTY_META = /^(og|article|book|profile|fb|music|video):/;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const site = getSiteConfig();
@@ -35,13 +48,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${inter.variable} ${paperMono.variable} antialiased`}
       data-docs-theme={site.theme}
+      data-appearance-default={site.appearance.default}
+      data-appearance-strict={String(site.appearance.strict)}
       data-icon-library={site.icons?.library ?? "fontawesome"}
       suppressHydrationWarning
     >
       <head>
         <script
           id="theme-bootstrap"
-          dangerouslySetInnerHTML={{ __html: themeBootstrapScript }}
+          dangerouslySetInnerHTML={{ __html: themeBootstrapScript(site.appearance.default, site.appearance.strict) }}
         />
         <script
           id="docs-path-tracker"
@@ -49,6 +64,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `!function(){var p=(location.pathname||"").split("?")[0].split("#")[0]||"";p=""===p||"index"===p?"/":(p.charAt(0)==="/"?p:"/"+p);document.documentElement.setAttribute("data-current-path",p);}();`,
           }}
         />
+        {site.banner?.dismissible && (
+          <script
+            id="banner-bootstrap"
+            dangerouslySetInnerHTML={{
+              __html: `try{if(localStorage.getItem(${JSON.stringify(`banner-dismissed:${site.banner.content}`).replace(/</g, "\\u003c")})==="1")document.documentElement.setAttribute("data-banner-dismissed","")}catch(e){}`,
+            }}
+          />
+        )}
+        {Object.entries(site.metatags).map(([name, content]) =>
+          PROPERTY_META.test(name) ? (
+            <meta key={name} property={name} content={content} />
+          ) : (
+            <meta key={name} name={name} content={content} />
+          )
+        )}
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css"

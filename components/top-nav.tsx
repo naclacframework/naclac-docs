@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { FlatPage, NavTab, SiteConfig } from "@/content/nav";
 import { ThemeToggle } from "./theme-toggle";
+import { logoLink } from "./logo-link";
 import { VariantSwitcher } from "./variant-switcher";
 import type { Switcher } from "@/content/nav";
 import { Search } from "./search";
@@ -35,6 +36,7 @@ export function TopNav({
   stars: number | null;
   switcher: Switcher | null;
 }) {
+  const homeHref = logoLink(site.logo?.href, switcher);
   const [searchOpen, setSearchOpen] = useState(false);
   const [navbarMenuOpen, setNavbarMenuOpen] = useState(false);
   const [sidebarDrawerOpen, setSidebarDrawerOpen] = useState(false);
@@ -67,7 +69,7 @@ export function TopNav({
               /* Sequoia Desktop Row 1 */
               <div className="hidden lg:flex items-center h-12 px-4 pb-px min-w-0">
                 <div className="flex-1 flex items-center gap-x-4 h-full pr-2 min-w-0">
-                  <Link href="/" className="shrink-0 select-none flex items-center h-7">
+                  <Link href={homeHref} className="shrink-0 select-none flex items-center h-7">
                     <span className="sr-only">{site.name} home page</span>
                     {site.logo ? (
                       <>
@@ -145,14 +147,14 @@ export function TopNav({
                     </a>
                   )}
                   {switcher && <VariantSwitcher switcher={switcher} />}
-                  <ThemeToggle />
+                  <ThemeToggle strict={site.appearance.strict} />
                 </div>
               </div>
             ) : (
               /* Luma Desktop Layout */
               <div className="hidden lg:flex items-center h-12 px-4 pb-px min-w-0">
                 <div className="flex-1 flex items-center gap-x-4 h-full pr-2 min-w-0">
-                  <Link href="/" className="select-none flex items-center h-7">
+                  <Link href={homeHref} className="select-none flex items-center h-7">
                     <span className="sr-only">{site.name} home page</span>
                     {site.logo ? (
                       <>
@@ -270,7 +272,7 @@ export function TopNav({
                     </a>
                   )}
                   {switcher && <VariantSwitcher switcher={switcher} />}
-                  <ThemeToggle />
+                  <ThemeToggle strict={site.appearance.strict} />
                 </div>
               </div>
             )}
@@ -313,7 +315,7 @@ export function TopNav({
             <div className="flex lg:hidden items-center h-12 px-4 pb-px min-w-0">
               <div className="h-full relative flex-1 flex items-center gap-x-4 min-w-0">
                 <Link
-                  href="/"
+                  href={homeHref}
                   className="select-none flex items-center h-6"
                 >
                   <span className="sr-only">{site.name} home page</span>
@@ -474,6 +476,8 @@ export function TopNav({
         anchors={site.anchors}
         theme={site.theme}
         iconLibrary={site.icons?.library}
+        appearanceStrict={site.appearance.strict}
+        homeHref={homeHref}
       />
     </>
   );

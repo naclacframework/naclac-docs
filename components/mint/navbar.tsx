@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { FlatPage, NavTab, SiteConfig } from "@/content/nav";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { logoLink } from "@/components/logo-link";
 import { VariantSwitcher } from "@/components/variant-switcher";
 import type { Switcher } from "@/content/nav";
 import { Search } from "@/components/search";
@@ -65,9 +66,9 @@ function GithubMark({ className }: { className: string }) {
   );
 }
 
-function Logo({ site, imageClassName, textClassName }: { site: SiteConfig; imageClassName: string; textClassName: string }) {
+function Logo({ site, href, imageClassName, textClassName }: { site: SiteConfig; href: string; imageClassName: string; textClassName: string }) {
   return (
-    <Link href="/" className="select-none" style={{ WebkitTouchCallout: "none" }}>
+    <Link href={href} className="select-none" style={{ WebkitTouchCallout: "none" }}>
       <span className="sr-only">{site.name} home page</span>
       {site.logo ? (
         <>
@@ -110,6 +111,7 @@ export function MintNavbar({
   stars: number | null;
   switcher: Switcher | null;
 }) {
+  const homeHref = logoLink(site.logo?.href, switcher);
   const [searchOpen, setSearchOpen] = useState(false);
   const [navbarMenuOpen, setNavbarMenuOpen] = useState(false);
   const [sidebarDrawerOpen, setSidebarDrawerOpen] = useState(false);
@@ -151,6 +153,7 @@ export function MintNavbar({
               >
                 <div className="flex-1 flex items-center gap-x-4">
                   <Logo
+                    href={homeHref}
                     site={site}
                     imageClassName="nav-logo w-auto h-7 relative object-contain shrink-0"
                     textClassName="nav-logo inline-block text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight dark:text-gray-200"
@@ -231,7 +234,7 @@ export function MintNavbar({
                   )}
                   {switcher && <VariantSwitcher switcher={switcher} />}
                   <div className="flex items-center">
-                    <ThemeToggle variant="plain" />
+                    <ThemeToggle variant="plain" strict={site.appearance.strict} />
                   </div>
                 </div>
 
@@ -339,6 +342,8 @@ export function MintNavbar({
         anchors={site.anchors}
         theme={site.theme}
         iconLibrary={site.icons?.library}
+        appearanceStrict={site.appearance.strict}
+        homeHref={homeHref}
       />
     </>
   );

@@ -57,6 +57,7 @@ import { Table as DocsTable } from "@/mdx/table-component";
 import { treeChildren } from "@/mdx/tree-list";
 import { CONTENT_DIR } from "./config";
 import { slugToFile, getSiteConfig } from "./nav";
+import { applyVariables } from "./docs-json.mjs";
 import { parseSnippetImports, readJsxSnippets } from "./snippets";
 
 function Table(props: ComponentProps<"table">) {
@@ -166,7 +167,7 @@ export async function evaluatePage(
 ): Promise<LoadedPage> {
   const site = getSiteConfig();
   const iconLib = site.icons?.library ?? "fontawesome";
-  const parsed = parseSnippetImports(source, sourceName);
+  const parsed = parseSnippetImports(applyVariables(source, site.variables), sourceName);
   source = parsed.source;
   if (parsed.jsx.length > 0) {
     source = `${source}\n\n${readJsxSnippets(parsed.jsx, sourceName, CONTENT_DIR)}\n`;
