@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CONTENT_DIR } from "./config";
 import { readFrontmatter } from "./frontmatter";
-import { normalizeNavigation } from "./navigation.mjs";
+import { normalizeNavigation, type NavigationKind } from "./navigation.mjs";
 import type { RedirectPattern } from "./redirect-match";
 import { getRedirects, type Redirect, type Redirects } from "./redirects";
 
@@ -309,12 +309,35 @@ function readDocsJson(): DocsJson {
   return JSON.parse(raw) as DocsJson;
 }
 
-let cached: {
+type NavVariant = {
+  label: string;
   tabs: NavTab[];
   flatPages: FlatPage[];
   byId: Map<string, FlatPage>;
+};
+
+let cached: {
+  kind: NavigationKind | null;
+  variants: NavVariant[];
+  defaultIndex: number;
+  owner: Map<string, number>;
   site: SiteConfig;
 } | null = null;
+
+function readNavigationRef(ref: string, where: string): unknown {
+  const root = path.resolve(CONTENT_DIR);
+  const file = path.resolve(root, ref);
+  if (!file.startsWith(root + path.sep)) {
+    throw new Error(`docs.json ${where}: "${ref}" points outside the docs folder.`);
+  }
+  let text: string;
+  try {
+    text = fs.readFileSync(file, "utf-8");
+  } catch {
+    throw new Error(`docs.json ${where}: "${ref}" does not exist.`);
+  }
+  return JSON.parse(text);
+}
 
 function build() {
   if (process.env.NODE_ENV === "production" && cached) return cached;
@@ -414,31 +437,39 @@ function build() {
     customCss: readCustomCss(),
   };
 
-  const flatPages: FlatPage[] = [];
-
-  const normalized = normalizeNavigation(docsJson.navigation, docsJson.name);
+  const normalized = normalizeNavigation(docsJson.navigation, docsJson.name, readNavigationRef);
   for (const note of normalized.notes) console.warn(`Warning: ${note}`);
 
-  const tabs: NavTab[] = normalized.tabs.map((tab) => ({
-    tab: tab.tab,
-    groups: tab.groups.map((group) => ({
-      group: group.group,
-      pages: group.pages.map((id) => {
-        const frontmatter = readFrontmatter(path.join(CONTENT_DIR, `${id}.mdx`));
-        const page: NavPage = {
-          id,
-          slug: idToSlug(id),
-          title: frontmatter.sidebarTitle ?? frontmatter.title ?? titleFromId(id),
-        };
-        flatPages.push({ ...page, tab: tab.tab, group: group.group, description: frontmatter.description });
-        return page;
-      }),
-    })),
-  }));
+  const owner = new Map<string, number>();
+  const variants: NavVariant[] = normalized.variants.map((variant, variantIndex) => {
+    const flatPages: FlatPage[] = [];
+    const tabs: NavTab[] = variant.tabs.map((tab) => ({
+      tab: tab.tab,
+      groups: tab.groups.map((group) => ({
+        group: group.group,
+        pages: group.pages.map((id) => {
+          const earlier = owner.get(id);
+          if (earlier !== undefined && earlier !== variantIndex) {
+            throw new Error(
+              `docs.json lists page "${id}" under both "${normalized.variants[earlier].label}" and "${variant.label}". Give each ${normalized.kind ?? "variant"} its own pages.`
+            );
+          }
+          owner.set(id, variantIndex);
+          const frontmatter = readFrontmatter(path.join(CONTENT_DIR, `${id}.mdx`));
+          const page: NavPage = {
+            id,
+            slug: idToSlug(id),
+            title: frontmatter.sidebarTitle ?? frontmatter.title ?? titleFromId(id),
+          };
+          flatPages.push({ ...page, tab: tab.tab, group: group.group, description: frontmatter.description });
+          return page;
+        }),
+      })),
+    }));
+    return { label: variant.label, tabs, flatPages, byId: new Map(flatPages.map((p) => [p.id, p])) };
+  });
 
-  const byId = new Map(flatPages.map((p) => [p.id, p]));
-
-  cached = { tabs, flatPages, byId, site };
+  cached = { kind: normalized.kind, variants, defaultIndex: normalized.defaultIndex, owner, site };
   return cached;
 }
 
@@ -491,14 +522,23 @@ function titleFromId(id: string): string {
     .join(" ");
 }
 
-export function getTabs(): NavTab[] {
-  return build().tabs;
+function variantFor(slug: string[] | undefined): NavVariant {
+  const { variants, owner, defaultIndex } = build();
+  return variants[owner.get(slugKey(slug)) ?? defaultIndex];
+}
+
+export function getTabs(slug?: string[]): NavTab[] {
+  return variantFor(slug).tabs;
 }
 
 /** First page of the group a given page belongs to — used to make the
  * breadcrumb label above each page's H1 a real link, not just text. */
-export function findGroupFirstPage(tabName: string, groupName: string): NavPage | undefined {
-  const tab = getTabs().find((t) => t.tab === tabName);
+export function findGroupFirstPage(
+  tabName: string,
+  groupName: string,
+  slug?: string[]
+): NavPage | undefined {
+  const tab = getTabs(slug).find((t) => t.tab === tabName);
   const group = tab?.groups.find((g) => g.group === groupName);
   return group?.pages[0];
 }
@@ -507,7 +547,7 @@ export function findGroupFirstPage(tabName: string, groupName: string): NavPage 
  * switching tabs swaps the entire sidebar tree, so paginating across tabs
  * would silently jump into an unrelated nav tree. */
 export function findAdjacentPages(slug: string[] | undefined): { prev?: FlatPage; next?: FlatPage } {
-  const { flatPages } = build();
+  const { flatPages } = variantFor(slug);
   const key = slugKey(slug);
   const idx = flatPages.findIndex((p) => p.id === key || slugKey(p.slug) === key);
   if (idx === -1) return {};
@@ -520,26 +560,49 @@ export function findAdjacentPages(slug: string[] | undefined): { prev?: FlatPage
   };
 }
 
-export function getFlatPages(): FlatPage[] {
-  return build().flatPages;
+/** Pages of the language, version or product that the given page belongs to. */
+export function getFlatPages(slug?: string[]): FlatPage[] {
+  return variantFor(slug).flatPages;
+}
+
+/** Pages of every language, version and product. */
+export function getAllFlatPages(): FlatPage[] {
+  return build().variants.flatMap((variant) => variant.flatPages);
 }
 
 /** The tab that owns the given slug — drives "switching tabs swaps the
  * entire sidebar tree" behavior confirmed in design-audit.md. */
 export function findTabForSlug(slug: string[] | undefined): NavTab | undefined {
-  if (!slug || slug.length === 0) {
-    return getTabs()[0];
-  }
-  const key = slugKey(slug);
-  const { byId, tabs } = build();
-  const page = byId.get(key);
+  const { tabs, byId } = variantFor(slug);
+  if (!slug || slug.length === 0) return tabs[0];
+  const page = byId.get(slugKey(slug));
   if (!page) return tabs[0];
   return tabs.find((t) => t.tab === page.tab);
 }
 
 export function findPageMeta(slug: string[] | undefined): FlatPage | undefined {
-  const key = slugKey(slug);
-  return build().byId.get(key);
+  return variantFor(slug).byId.get(slugKey(slug));
+}
+
+export type Switcher = {
+  kind: NavigationKind;
+  current: number;
+  options: { label: string; href: string }[];
+};
+
+/** The language, version or product choices, or null when docs.json has none.
+ * Each option links to the first page of that choice. */
+export function getSwitcher(slug: string[] | undefined): Switcher | null {
+  const { kind, variants, owner, defaultIndex } = build();
+  if (kind === null) return null;
+  return {
+    kind,
+    current: owner.get(slugKey(slug)) ?? defaultIndex,
+    options: variants.map((variant) => ({
+      label: variant.label,
+      href: "/" + variant.flatPages[0].slug.join("/"),
+    })),
+  };
 }
 
 /** Route slug array -> absolute .mdx file path. Root ("/") special-cases to
@@ -554,13 +617,13 @@ export function slugToFile(slug: string[] | undefined): string {
  * Root uses an empty array (the documented convention for prerendering the
  * base route of an optional catch-all segment), not `undefined`. */
 export function allSlugs(): { slug: string[] }[] {
-  const pages = getFlatPages().map((p) => ({ slug: p.slug }));
+  const pages = getAllFlatPages().map((p) => ({ slug: p.slug }));
   const redirects = getSiteRedirects().exact.map((r) => ({ slug: r.slug }));
   return [{ slug: [] }, ...pages, ...redirects];
 }
 
 export function getSiteRedirects(): Redirects {
-  return getRedirects(readDocsJson(), new Set(getFlatPages().map((p) => p.id)));
+  return getRedirects(readDocsJson(), new Set(getAllFlatPages().map((p) => p.id)));
 }
 
 export function findRedirect(slug: string[] | undefined): Redirect | undefined {

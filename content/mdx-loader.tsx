@@ -53,6 +53,7 @@ import {
   UpdateEntry,
   Visibility,
 } from "@/mdx/extra-components";
+import { Table as DocsTable } from "@/mdx/table-component";
 import { treeChildren } from "@/mdx/tree-list";
 import { CONTENT_DIR } from "./config";
 import { slugToFile, getSiteConfig } from "./nav";
@@ -100,6 +101,7 @@ const mdxComponents: NonNullable<Parameters<typeof evaluate>[0]["components"]> =
   Column,
   Color,
   Prompt,
+  Table: DocsTable,
   Steps,
   Step: StepItem,
   Tabs,

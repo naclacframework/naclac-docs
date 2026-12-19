@@ -262,11 +262,19 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   const docsConfig = JSON.parse(fs.readFileSync(configPath, "utf-8"));
   let navigation;
   try {
-    navigation = normalizeNavigation(docsConfig.navigation, docsConfig.name);
+    navigation = normalizeNavigation(docsConfig.navigation, docsConfig.name, (ref, where) => {
+      const root = path.resolve(contentDir);
+      const file = path.resolve(root, ref);
+      if (!file.startsWith(root + path.sep)) throw new Error(`${where}: "${ref}" points outside the docs folder.`);
+      if (!fs.existsSync(file)) throw new Error(`${where}: "${ref}" does not exist.`);
+      return JSON.parse(fs.readFileSync(file, "utf-8"));
+    });
   } catch (error) {
     fail(`${path.basename(configPath)}: ${error.message}`);
   }
-  for (const tab of navigation.tabs) for (const group of tab.groups) for (const id of group.pages) ids.add(id);
+  for (const variant of navigation.variants) {
+    for (const tab of variant.tabs) for (const group of tab.groups) for (const id of group.pages) ids.add(id);
+  }
 
   const pages = new Set();
   for (const id of ids) {

@@ -33,6 +33,7 @@ import {
   Warning,
 } from "./mdx-components";
 import { CodeGroup, Pre } from "./code-blocks";
+import { Table as DocsTable } from "./table-component";
 import { treeChildren } from "./tree-list";
 import {
   Badge,
@@ -102,6 +103,7 @@ export function ClientMdx({
       Column,
       Color,
       Prompt,
+      Table: DocsTable,
       Steps,
       Step: StepItem,
       Tabs,

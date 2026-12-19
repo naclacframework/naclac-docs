@@ -47,7 +47,7 @@ export default async function DocPage({
 
   const site = getSiteConfig();
   const meta = findPageMeta(slug);
-  const groupHome = meta ? findGroupFirstPage(meta.tab, meta.group) : undefined;
+  const groupHome = meta ? findGroupFirstPage(meta.tab, meta.group, slug) : undefined;
   const { prev, next } = findAdjacentPages(slug);
   const isBreadcrumbs = site.styling?.eyebrows === "breadcrumbs";
 

@@ -900,3 +900,16 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
 }
 
 
+
+[data-table-variant="grid"] table {
+  border-collapse: collapse;
+}
+[data-table-variant="grid"] :is(th, td) {
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
+}
+[data-table-layout="equal"] table {
+  table-layout: fixed;
+  width: 100%;
+}

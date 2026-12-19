@@ -1,4 +1,4 @@
-import { findTabForSlug, getFlatPages, getGithubStars, getSiteConfig, getTabs } from "@/content/nav";
+import { findTabForSlug, getFlatPages, getGithubStars, getSiteConfig, getSwitcher, getTabs } from "@/content/nav";
 import { TopNav } from "@/components/top-nav";
 import { Sidebar } from "@/components/sidebar";
 import { Toc } from "@/components/toc";
@@ -20,11 +20,12 @@ export default async function DocsLayout({
   params,
 }: DocsLayoutProps) {
   const { slug } = await params;
-  const tabs = getTabs();
+  const tabs = getTabs(slug);
   const currentTab = findTabForSlug(slug) ?? tabs[0];
   const currentSlugKey = slug?.join("/") ?? "";
   const currentPath = !slug || slug.length === 0 ? "/" : `/${slug.join("/")}`;
-  const pages = getFlatPages();
+  const pages = getFlatPages(slug);
+  const switcher = getSwitcher(slug);
   const site = getSiteConfig();
   const stars = await getGithubStars(site.githubUrl);
 
@@ -41,6 +42,7 @@ export default async function DocsLayout({
           pages={pages}
           site={site}
           stars={stars}
+          switcher={switcher}
         />
         <div className="max-lg:contents lg:flex lg:w-full">
           <div className="max-lg:contents lg:flex-1 lg:min-w-0 lg:overflow-x-clip">
@@ -86,6 +88,7 @@ export default async function DocsLayout({
         pages={pages}
         site={site}
         stars={stars}
+        switcher={switcher}
       />
       <div
         id="content-container"

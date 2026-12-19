@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { FlatPage, NavTab, SiteConfig } from "@/content/nav";
 import { ThemeToggle } from "./theme-toggle";
+import { VariantSwitcher } from "./variant-switcher";
+import type { Switcher } from "@/content/nav";
 import { Search } from "./search";
 import { MobileNavbarMenu, MobileSidebarDrawer } from "./mobile-nav";
 
@@ -23,6 +25,7 @@ export function TopNav({
   pages,
   site,
   stars,
+  switcher,
 }: {
   tabs: NavTab[];
   currentTab: string;
@@ -30,6 +33,7 @@ export function TopNav({
   pages: FlatPage[];
   site: SiteConfig;
   stars: number | null;
+  switcher: Switcher | null;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [navbarMenuOpen, setNavbarMenuOpen] = useState(false);
@@ -140,6 +144,7 @@ export function TopNav({
                       {site.primaryButton.label}
                     </a>
                   )}
+                  {switcher && <VariantSwitcher switcher={switcher} />}
                   <ThemeToggle />
                 </div>
               </div>
@@ -264,6 +269,7 @@ export function TopNav({
                       </div>
                     </a>
                   )}
+                  {switcher && <VariantSwitcher switcher={switcher} />}
                   <ThemeToggle />
                 </div>
               </div>

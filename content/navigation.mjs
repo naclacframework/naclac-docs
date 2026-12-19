@@ -1,6 +1,7 @@
-// Reduces any docs.json `navigation` layout to tabs of groups of page ids, the
-// only shape the sidebar and tab bar render. Shared by the renderer and the CLI
-// so both agree on which pages exist.
+// Reduces any docs.json `navigation` layout to variants (languages, versions
+// or products, or one unnamed variant) of tabs of groups of page ids, the only
+// shape the sidebar and tab bar render. Shared by the renderer and the CLI so
+// both agree on which pages exist.
 
 const SWITCHERS = [
   ["languages", "language"],
@@ -48,7 +49,7 @@ function tabsOf(node, defaultName, notes, where) {
     const chosen = node[key].find((entry) => entry.default === true) ?? node[key][0];
     if (!isObject(chosen)) throw new Error(`${where}: ${key} needs at least one entry.`);
     if (chosen.$ref !== undefined) {
-      throw new Error(`${where}.${key}: "$ref" entries are not supported; inline the navigation in docs.json.`);
+      throw new Error(`${where}.${key}: "$ref" entries are only supported at the top level of "navigation".`);
     }
     const ignored = node[key]
       .filter((entry) => entry !== chosen)
@@ -80,15 +81,61 @@ function tabsOf(node, defaultName, notes, where) {
   return groups.length > 0 ? [{ tab: defaultName, groups }] : [];
 }
 
+function resolveEntry(entry, readRef, where) {
+  if (!isObject(entry)) throw new Error(`${where}: must be an object.`);
+  if (entry.$ref === undefined) return entry;
+  if (typeof readRef !== "function") {
+    throw new Error(`${where}: "$ref" entries cannot be read here.`);
+  }
+  const loaded = readRef(entry.$ref, where);
+  if (!isObject(loaded)) throw new Error(`${where}: "${entry.$ref}" must contain an object.`);
+  return loaded;
+}
+
 /**
- * Returns the tabs to render and notes describing parts of the navigation
- * that are not shown (other languages, versions or products). Throws when
- * the navigation is malformed or lists no pages.
+ * Returns `{ kind, variants, defaultIndex, tabs, notes }`. `kind` is
+ * "languages", "versions", "products" or null; `variants` lists each choice
+ * as `{ label, tabs }` (one variant labelled with the site name when there is
+ * no switcher); `tabs` are the tabs of the default variant. `readRef(path,
+ * where)` loads the JSON file of a `$ref` entry and must throw when it
+ * cannot. Throws when the navigation is malformed or a variant lists no
+ * pages.
  */
-export function normalizeNavigation(navigation, siteName) {
+export function normalizeNavigation(navigation, siteName, readRef) {
   if (!isObject(navigation)) throw new Error('docs.json needs a "navigation" object.');
   const notes = [];
-  const tabs = tabsOf(navigation, siteName, notes, "navigation");
-  if (tabs.length === 0) throw new Error("docs.json navigation lists no pages.");
-  return { tabs, notes };
+
+  const switcher = SWITCHERS.find(([key]) => Array.isArray(navigation[key]));
+  if (!switcher) {
+    const tabs = tabsOf(navigation, siteName, notes, "navigation");
+    if (tabs.length === 0) throw new Error("docs.json navigation lists no pages.");
+    return { kind: null, variants: [{ label: siteName, tabs }], defaultIndex: 0, tabs, notes };
+  }
+
+  const [key, labelKey] = switcher;
+  if (navigation[key].length === 0) throw new Error(`navigation.${key} needs at least one entry.`);
+  const variants = navigation[key].map((raw, index) => {
+    const where = `navigation.${key}[${index}]`;
+    const entry = resolveEntry(raw, readRef, where);
+    const label = entry[labelKey];
+    if (typeof label !== "string") throw new Error(`${where}: needs a "${labelKey}" name.`);
+    const tabs = tabsOf(entry, label, notes, `navigation.${key}[${label}]`);
+    if (tabs.length === 0) throw new Error(`navigation.${key}[${label}] lists no pages.`);
+    return { label, tabs, isDefault: raw.default === true || entry.default === true };
+  });
+  const labels = variants.map((variant) => variant.label);
+  const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
+  if (repeated !== undefined) throw new Error(`navigation.${key}: "${repeated}" is listed twice.`);
+
+  const defaults = variants.filter((variant) => variant.isDefault);
+  if (defaults.length > 1) throw new Error(`navigation.${key}: only one entry can have "default": true.`);
+  const defaultIndex = defaults.length === 1 ? variants.indexOf(defaults[0]) : 0;
+
+  return {
+    kind: key,
+    variants: variants.map(({ label, tabs }) => ({ label, tabs })),
+    defaultIndex,
+    tabs: variants[defaultIndex].tabs,
+    notes,
+  };
 }

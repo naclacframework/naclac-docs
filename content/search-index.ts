@@ -3,7 +3,7 @@
 // text sections, compiled with the same MDX pipeline that renders the page.
 import fs from "node:fs";
 import { evaluatePage } from "./mdx-loader";
-import { getFlatPages, slugToFile } from "./nav";
+import { getAllFlatPages, slugToFile } from "./nav";
 import type { SearchSection } from "@/mdx/rehype-search-sections";
 
 export type SearchIndexEntry = {
@@ -17,7 +17,7 @@ export type SearchIndexEntry = {
 
 export async function buildSearchIndex(): Promise<SearchIndexEntry[]> {
   const entries: SearchIndexEntry[] = [];
-  for (const page of getFlatPages()) {
+  for (const page of getAllFlatPages()) {
     const source = fs.readFileSync(slugToFile(page.slug), "utf-8");
     const sections: SearchSection[] = [];
     const { frontmatter } = await evaluatePage(source, `${page.id}.mdx`, sections);

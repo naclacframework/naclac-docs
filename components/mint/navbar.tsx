@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { FlatPage, NavTab, SiteConfig } from "@/content/nav";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { VariantSwitcher } from "@/components/variant-switcher";
+import type { Switcher } from "@/content/nav";
 import { Search } from "@/components/search";
 import { MintMobileNavbarMenu, MobileSidebarDrawer } from "@/components/mobile-nav";
 
@@ -98,6 +100,7 @@ export function MintNavbar({
   pages,
   site,
   stars,
+  switcher,
 }: {
   tabs: NavTab[];
   currentTab: string;
@@ -105,6 +108,7 @@ export function MintNavbar({
   pages: FlatPage[];
   site: SiteConfig;
   stars: number | null;
+  switcher: Switcher | null;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [navbarMenuOpen, setNavbarMenuOpen] = useState(false);
@@ -225,6 +229,7 @@ export function MintNavbar({
                       <span className="z-10 text-white">{site.primaryButton.label}</span>
                     </a>
                   )}
+                  {switcher && <VariantSwitcher switcher={switcher} />}
                   <div className="flex items-center">
                     <ThemeToggle variant="plain" />
                   </div>
