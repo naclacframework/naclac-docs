@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { getFlatPages } from "@/content/nav";
+import { getDefaultFlatPages } from "@/content/nav";
 
 export default function NotFound() {
-  const suggestions = getFlatPages().slice(0, 5);
+  const suggestions = getDefaultFlatPages().slice(0, 5);
 
   return (
     <div className="flex flex-col items-center px-6 py-24 text-center">

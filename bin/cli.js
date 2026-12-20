@@ -7,7 +7,8 @@ import os from "node:os";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { checkSettings, loadDocsJson } from "../content/docs-json.mjs";
+import { checkSettings, generatedPages, loadDocsJson } from "../content/docs-json.mjs";
+import { googleFontsUrl, localFontPaths, resolveFonts } from "../content/fonts.mjs";
 import { normalizeNavigation } from "../content/navigation.mjs";
 import { MarkdownExportError, pageToMarkdown } from "../lib/page-markdown.mjs";
 
@@ -272,9 +273,10 @@ function generateMarkdownPages(contentDir, workspaceDir) {
     for (const tab of variant.tabs) for (const group of tab.groups) for (const id of group.pages) ids.add(id);
   }
 
+  const generated = generatedPages(docsConfig);
   const pages = new Set();
   for (const id of ids) {
-    if (fs.existsSync(path.join(contentDir, `${id}.mdx`))) pages.add(id);
+    if (generated.has(id) || fs.existsSync(path.join(contentDir, `${id}.mdx`))) pages.add(id);
     else if (id !== "index") fail(`docs.json lists "${id}" but ${id}.mdx does not exist.`);
   }
 
@@ -290,7 +292,8 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   for (const id of pages) {
     let markdown;
     try {
-      markdown = pageToMarkdown(fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8"), `${id}.mdx`, pages, contentDir, docsConfig.variables);
+      const source = generated.get(id)?.source ?? fs.readFileSync(path.join(contentDir, `${id}.mdx`), "utf-8");
+      markdown = pageToMarkdown(source, `${id}.mdx`, pages, contentDir, docsConfig.variables);
     } catch (error) {
       if (error instanceof MarkdownExportError) fail(error.message);
       throw error;
@@ -303,7 +306,43 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   fs.writeFileSync(manifestPath, JSON.stringify(written));
 }
 
-function ensureProjectWorkspace(contentDir) {
+async function prepareFonts(contentDir, engineDir) {
+  let fonts;
+  try {
+    fonts = resolveFonts(loadDocsJson(contentDir).fonts).fonts;
+  } catch (error) {
+    fail(error.message);
+  }
+  if (!fonts) return;
+
+  for (const source of localFontPaths(fonts)) {
+    const from = path.resolve(contentDir, `.${source}`);
+    const relative = path.relative(contentDir, from);
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+      fail(`docs.json font source "${source}" points outside the project.`);
+    }
+    if (!fs.existsSync(from)) fail(`docs.json font source "${source}" does not exist; expected the file at ${from}.`);
+    const to = path.join(engineDir, "public", relative);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(from, to);
+  }
+
+  const url = googleFontsUrl(fonts);
+  if (!url) return;
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (error) {
+    fail(`Could not reach Google Fonts to check the fonts in docs.json (${url}): ${error.message}`);
+  }
+  if (!response.ok) {
+    fail(
+      `Google Fonts answered ${response.status} for ${url}. Check the spelling of the font family in docs.json, and that the family offers the weights in that URL; to use a font without them, set "source" to a font file.`
+    );
+  }
+}
+
+async function ensureProjectWorkspace(contentDir) {
   const engineNodeModules = findEngineNodeModules();
   const workspaceDir = getProjectWorkspaceDir(contentDir);
   fs.mkdirSync(workspaceDir, { recursive: true });
@@ -313,6 +352,7 @@ function ensureProjectWorkspace(contentDir) {
   syncEngineFiles(PACKAGE_ROOT, workspaceDir);
   syncDocsAssets(contentDir, workspaceDir);
   generateMarkdownPages(contentDir, workspaceDir);
+  await prepareFonts(contentDir, workspaceDir);
 
   const turbopackRoot = commonAncestor(fs.realpathSync(workspaceDir), fs.realpathSync(engineNodeModules));
   return { engineDir: workspaceDir, turbopackRoot };
@@ -434,9 +474,9 @@ Follow these simple steps:
 `);
 }
 
-function runDev(args) {
+async function runDev(args) {
   const contentDir = resolveContentDir(args.targetDir);
-  const { engineDir, turbopackRoot } = ensureProjectWorkspace(contentDir);
+  const { engineDir, turbopackRoot } = await ensureProjectWorkspace(contentDir);
   const nextBin = path.join(engineDir, "node_modules", "next", "dist", "bin", "next");
 
   console.log(`\x1b[1m\x1b[38;2;239;112;37m[naclac-docs]\x1b[0m Loading documentation from: \x1b[36m${contentDir}\x1b[0m`);
@@ -466,9 +506,9 @@ function runDev(args) {
   });
 }
 
-function runBuild(args) {
+async function runBuild(args) {
   const contentDir = resolveContentDir(args.targetDir);
-  const { engineDir, turbopackRoot } = ensureProjectWorkspace(contentDir);
+  const { engineDir, turbopackRoot } = await ensureProjectWorkspace(contentDir);
   const nextBin = path.join(engineDir, "node_modules", "next", "dist", "bin", "next");
   const outputDir = path.resolve(process.cwd(), args.out);
 
@@ -560,7 +600,7 @@ function runStart(args) {
   }
 
   const root = path.resolve(process.cwd(), args.out);
-  if (!isFile(path.join(root, "index.html"))) {
+  if (!isFile(path.join(root, "404.html"))) {
     console.error(
       `\x1b[31m[naclac-docs] Error:\x1b[0m No static export found in ${root}. Run "naclac-docs build <dir>" first, or pass the export directory with --out.`
     );
@@ -625,13 +665,13 @@ switch (args.command) {
     runInit(args.targetDir);
     break;
   case "build":
-    runBuild(args);
+    await runBuild(args);
     break;
   case "start":
     runStart(args);
     break;
   case "dev":
   default:
-    runDev(args);
+    await runDev(args);
     break;
 }

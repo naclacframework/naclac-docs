@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { themeBootstrapScript } from "@/components/theme-bootstrap";
+import { fontStyles, googleFontsUrl, type Fonts } from "@/content/fonts.mjs";
 import { getSiteConfig } from "@/content/nav";
 import "./globals.css";
 
@@ -38,7 +39,23 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-const PROPERTY_META = /^(og|article|book|profile|fb|music|video):/;
+function FontHead({ fonts }: { fonts: Fonts }) {
+  const googleUrl = googleFontsUrl(fonts);
+  return (
+    <>
+      {googleUrl && (
+        <>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+          <link rel="stylesheet" href={googleUrl} />
+        </>
+      )}
+      <style id="docs-fonts" dangerouslySetInnerHTML={{ __html: fontStyles(fonts) }} />
+    </>
+  );
+}
+
+const PROPERTY_META =/^(og|article|book|profile|fb|music|video):/;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const site = getSiteConfig();
@@ -64,6 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `!function(){var p=(location.pathname||"").split("?")[0].split("#")[0]||"";p=""===p||"index"===p?"/":(p.charAt(0)==="/"?p:"/"+p);document.documentElement.setAttribute("data-current-path",p);}();`,
           }}
         />
+        {site.fonts && <FontHead fonts={site.fonts} />}
         {site.banner?.dismissible && (
           <script
             id="banner-bootstrap"

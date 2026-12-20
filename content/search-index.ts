@@ -1,9 +1,8 @@
 // Builds the site-wide search index served at /search-index.json: for every
 // page in docs.json, its location in the navigation plus its heading-delimited
 // text sections, compiled with the same MDX pipeline that renders the page.
-import fs from "node:fs";
 import { evaluatePage } from "./mdx-loader";
-import { getAllFlatPages, slugToFile } from "./nav";
+import { getAllFlatPages, readPageSource } from "./nav";
 import type { SearchSection } from "@/mdx/rehype-search-sections";
 
 export type SearchIndexEntry = {
@@ -18,7 +17,8 @@ export type SearchIndexEntry = {
 export async function buildSearchIndex(): Promise<SearchIndexEntry[]> {
   const entries: SearchIndexEntry[] = [];
   for (const page of getAllFlatPages()) {
-    const source = fs.readFileSync(slugToFile(page.slug), "utf-8");
+    const source = readPageSource(page.id);
+    if (source === null) throw new Error(`Page "${page.id}" has no source to index.`);
     const sections: SearchSection[] = [];
     const { frontmatter } = await evaluatePage(source, `${page.id}.mdx`, sections);
     entries.push({

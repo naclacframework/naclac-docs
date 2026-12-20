@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PagePills } from "@/components/page-pills";
 import type { AnchorItem, NavTab } from "@/content/nav";
 
 export function Sidebar({
@@ -33,7 +34,7 @@ export function Sidebar({
         {anchors.length > 0 && (
           <ul className="list-none mb-6 space-y-1">
             {anchors.map((item) => {
-              const iconName = item.icon ?? "globe";
+              const iconName = item.icon;
               const iconUrl =
                 iconLibrary === "lucide"
                   ? `https://d3gk2c5xim1je2.cloudfront.net/lucide/v1.16.0/${iconName}.svg`
@@ -102,6 +103,7 @@ export function Sidebar({
                         <span className="min-w-0 max-w-full break-words hyphens-auto">
                           {page.title}
                         </span>
+                        <PagePills page={page} />
                       </Link>
                     </li>
                   );

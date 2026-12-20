@@ -46,7 +46,10 @@ export function TopNav({
     setIsMac(/(Mac|iPhone|iPod|iPad)/i.test(navigator.userAgent || navigator.platform));
   }, []);
 
-  const activeTab = tabs.find((t) => t.tab === currentTab) ?? tabs[0];
+  const activeTab = tabs.find((t) => t.tab === currentTab);
+  if (!activeTab) {
+    throw new Error(`Tab "${currentTab}" is not in docs.json navigation, so the navbar cannot show it.`);
+  }
   const activeSlug = currentSlugKey || "index";
   const currentPage = activeTab.groups
     .flatMap((g) => g.pages)
@@ -55,7 +58,10 @@ export function TopNav({
     g.pages.some((p) => p.slug.join("/") === activeSlug || p.id === activeSlug)
   );
   const currentGroupTitle = currentGroup?.group ?? activeTab.tab;
-  const currentPageTitle = currentPage?.title ?? "Overview";
+  if (!currentPage) {
+    throw new Error(`Page "${activeSlug}" is not listed in docs.json navigation, so the navbar cannot title it.`);
+  }
+  const currentPageTitle = currentPage.title;
 
   return (
     <>

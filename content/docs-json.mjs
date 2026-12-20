@@ -5,6 +5,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { resolveFonts } from "./fonts.mjs";
+import { expandOpenApi } from "./openapi-nav.mjs";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -62,7 +64,19 @@ export function loadDocsJson(contentDir) {
   }
   const config = resolveRefs(readJsonFile(file, "docs.json"), root, root, [file], "docs.json");
   if (!isObject(config)) throw new Error("docs.json must contain an object.");
+  if (isObject(config.navigation)) {
+    const expanded = expandOpenApi(config.navigation, root);
+    config.navigation = expanded.navigation;
+    generated.set(config, expanded.pages);
+  }
   return config;
+}
+
+const generated = new WeakMap();
+
+/** The pages generated from API specifications for a config returned by `loadDocsJson`: a Map from page id to `{ source }`. */
+export function generatedPages(config) {
+  return generated.get(config) ?? new Map();
 }
 
 /** Replaces `{{name}}` with the value of the global variable `name`, outside the frontmatter. Unknown names are left as written. */
@@ -113,7 +127,6 @@ const KNOWN_TOP_LEVEL = [
 const WARNED = [
   ["version", "the theme version is ignored; the renderer draws one layout per theme"],
   ["themeVersion", "the theme version is ignored; the renderer draws one layout per theme"],
-  ["fonts", "custom fonts are not applied yet; the theme's default fonts are used"],
   ["background.decoration", "background decorations (gradient, grid, windows) are not drawn"],
   ["background.image", "the background image is not drawn"],
   ["styling.latex", "LaTeX stylesheets always load when a page uses math"],
@@ -173,10 +186,15 @@ export function checkSettings(config) {
     if (has(config, setting)) errors.push(`docs.json "${setting}" is not supported yet: ${reason}.`);
   }
   if (mentionsSpec(config.navigation)) {
-    errors.push('docs.json navigation uses "openapi" or "asyncapi", which is not supported yet; those pages would be missing.');
+    errors.push('docs.json navigation uses "openapi" or "asyncapi" somewhere they are not supported, so those pages would be missing.');
   }
   for (const [setting, reason] of WARNED) {
     if (has(config, setting)) warnings.push(`docs.json "${setting}" is ignored: ${reason}.`);
+  }
+  try {
+    warnings.push(...resolveFonts(config.fonts).warnings);
+  } catch (error) {
+    errors.push(error.message);
   }
   return { warnings, errors };
 }

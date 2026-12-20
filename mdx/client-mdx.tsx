@@ -33,6 +33,8 @@ import {
   Warning,
 } from "./mdx-components";
 import { CodeGroup, Pre } from "./code-blocks";
+import { ApiEndpoint, ApiSection } from "./api-components";
+import { ApiResponseItem, ApiResponses } from "./api-response";
 import { Table as DocsTable } from "./table-component";
 import { treeChildren } from "./tree-list";
 import {
@@ -96,6 +98,10 @@ export function ClientMdx({
     () => ({
       Accordion,
       AccordionGroup,
+      ApiEndpoint,
+      ApiResponseItem,
+      ApiResponses,
+      ApiSection,
       Card: (props: any) => <Card iconLibrary={iconLibrary} {...props} />,
       CardGroup,
       CodeGroup,

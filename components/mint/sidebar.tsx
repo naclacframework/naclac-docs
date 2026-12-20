@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type { AnchorItem, NavTab } from "@/content/nav";
 import { anchorIconUrl } from "@/components/icons";
+import { PagePills } from "@/components/page-pills";
 
 export function MintSidebar({
   tab,
@@ -96,6 +97,7 @@ export function MintSidebar({
                               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 [word-break:break-word]">
                                 <span className="min-w-0 max-w-full break-words hyphens-auto">{page.title}</span>
                               </div>
+                              <PagePills page={page} />
                             </div>
                           </Link>
                         </li>

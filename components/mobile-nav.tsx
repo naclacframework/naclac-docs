@@ -18,6 +18,7 @@ import {
 } from "./theme-toggle";
 
 const THEME_OPTIONS: ThemePreference[] = ["system", "light", "dark"];
+import { PagePills } from "./page-pills";
 import { VariantList } from "./variant-switcher";
 import type { Switcher } from "@/content/nav";
 
@@ -451,7 +452,7 @@ export function MobileSidebarDrawer({
             {anchors.length > 0 && (
               <ul className="mb-6 list-none space-y-1">
                 {anchors.map((item) => {
-                  const iconName = item.icon ?? "globe";
+                  const iconName = item.icon;
                   const iconUrl =
                     iconLibrary === "lucide"
                       ? `https://d3gk2c5xim1je2.cloudfront.net/lucide/v1.16.0/${iconName}.svg`
@@ -511,6 +512,7 @@ export function MobileSidebarDrawer({
                             }
                           >
                             <span className="min-w-0 max-w-full break-words hyphens-auto">{page.title}</span>
+                            <PagePills page={page} />
                           </Link>
                         </li>
                       );
@@ -653,7 +655,7 @@ export function MobileSidebarDrawer({
         {anchors.length > 0 && (
           <ul className="list-none px-5 pt-3 pb-1 space-y-1">
             {anchors.map((item) => {
-              const iconName = item.icon ?? "globe";
+              const iconName = item.icon;
               const iconUrl =
                 iconLibrary === "lucide"
                   ? `https://d3gk2c5xim1je2.cloudfront.net/lucide/v1.16.0/${iconName}.svg`
@@ -723,6 +725,7 @@ export function MobileSidebarDrawer({
                           <span className="min-w-0 max-w-full break-words hyphens-auto">
                             {page.title}
                           </span>
+                          <PagePills page={page} />
                         </Link>
                       </li>
                     );

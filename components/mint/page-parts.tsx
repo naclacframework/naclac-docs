@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ContextualOption, FlatPage, FooterColumn } from "@/content/nav";
 import { FooterLinks } from "@/components/footer-links";
 import { ContextMenu } from "@/components/context-menu";
+import { renderInlineMarkdown } from "@/mdx/inline-markdown";
 
 export function MintPageHeader({
   eyebrow,
@@ -40,7 +41,9 @@ export function MintPageHeader({
       </div>
       {description && (
         <div className="mt-2 text-lg prose prose-gray dark:prose-invert [&>*]:[overflow-wrap:anywhere]">
-          <p>{description}</p>
+          {description.split(/\n{2,}/).map((paragraph, index) => (
+            <p key={index}>{renderInlineMarkdown(paragraph)}</p>
+          ))}
         </div>
       )}
       <ContextMenu

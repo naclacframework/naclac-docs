@@ -3,7 +3,8 @@
 // own renderer supplies, so MDX written for Mintlify renders unchanged.
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   Badge,
   Color,
@@ -151,5 +152,14 @@ export function Visibility({ children, ...props }: { for?: string; children?: Re
 }
 
 export function ExampleBlock({ children }: { children?: ReactNode }) {
-  return <div className="my-4">{children}</div>;
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setSlot(document.getElementById("api-example-slot"));
+  }, []);
+  return (
+    <>
+      <div className={slot ? "my-4 xl:hidden" : "my-4"}>{children}</div>
+      {slot && createPortal(<div className="mb-4">{children}</div>, slot)}
+    </>
+  );
 }

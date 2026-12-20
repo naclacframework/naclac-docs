@@ -1,17 +1,35 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CONTENT_DIR } from "./config";
-import { readFrontmatter } from "./frontmatter";
-import { loadDocsJson } from "./docs-json.mjs";
+import { parseFrontmatter, readFrontmatter } from "./frontmatter";
+import { generatedPages, loadDocsJson } from "./docs-json.mjs";
+import { resolveFonts, type Fonts } from "./fonts.mjs";
 import { normalizeNavigation, type NavigationKind } from "./navigation.mjs";
 import type { RedirectPattern } from "./redirect-match";
 import { getRedirects, type Redirect, type Redirects } from "./redirects";
 
 export type AnchorItem = {
   anchor: string;
-  icon?: string;
+  icon: string;
   href: string;
 };
+
+type RawAnchor = { anchor?: unknown; icon?: unknown; href?: unknown };
+
+/** Returns the global anchors of docs.json, throwing when one lacks its name, icon or link. */
+function resolveAnchors(raw: unknown): AnchorItem[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw new Error('docs.json navigation.global.anchors must be a list.');
+  return raw.map((entry: RawAnchor, index) => {
+    const where = `docs.json navigation.global.anchors[${index}]`;
+    if (typeof entry?.anchor !== "string") throw new Error(`${where}: needs an "anchor" name.`);
+    if (typeof entry.href !== "string") throw new Error(`${where}: anchor "${entry.anchor}" needs an "href".`);
+    if (typeof entry.icon !== "string" || entry.icon === "") {
+      throw new Error(`${where}: anchor "${entry.anchor}" needs an "icon".`);
+    }
+    return { anchor: entry.anchor, icon: entry.icon, href: entry.href };
+  });
+}
 
 type DocsJson = {
   name: string;
@@ -19,6 +37,7 @@ type DocsJson = {
   theme?: string;
   description?: string;
   favicon?: unknown;
+  fonts?: unknown;
   appearance?: unknown;
   seo?: { metatags?: unknown };
   banner?: unknown;
@@ -63,7 +82,7 @@ type DocsJson = {
   };
   navigation: {
     global?: {
-      anchors?: AnchorItem[];
+      anchors?: unknown;
     };
   } & Record<string, unknown>;
 };
@@ -212,6 +231,7 @@ export type SiteConfig = {
   theme: DocsTheme;
   description?: string;
   favicon?: string | { light: string; dark: string };
+  fonts: Fonts | null;
   appearance: { default: "system" | "light" | "dark"; strict: boolean };
   metatags: Record<string, string>;
   banner?: Banner;
@@ -253,6 +273,9 @@ export type NavPage = {
   id: string;
   slug: string[];
   title: string;
+  tag?: string;
+  method?: string;
+  deprecated?: boolean;
 };
 
 export type NavGroup = {
@@ -439,8 +462,28 @@ function readCustomCss(): string | undefined {
   return undefined;
 }
 
+let docsJsonCache: DocsJson | null = null;
+
 function readDocsJson(): DocsJson {
-  return loadDocsJson(CONTENT_DIR) as DocsJson;
+  if (process.env.NODE_ENV === "production" && docsJsonCache) return docsJsonCache;
+  docsJsonCache = loadDocsJson(CONTENT_DIR) as DocsJson;
+  return docsJsonCache;
+}
+
+/** The pages generated from API specifications, by page id. */
+export function getGeneratedPages(): Map<string, { source: string }> {
+  return generatedPages(readDocsJson());
+}
+
+/** The MDX source of page `id`: its generated source, or its .mdx file; null when neither exists. */
+export function readPageSource(id: string): string | null {
+  const generated = getGeneratedPages().get(id);
+  if (generated) return generated.source;
+  try {
+    return fs.readFileSync(path.join(CONTENT_DIR, `${id}.mdx`), "utf-8");
+  } catch {
+    return null;
+  }
 }
 
 type NavVariant = {
@@ -528,6 +571,7 @@ function build() {
     theme,
     description: docsJson.description,
     favicon: resolveFavicon(docsJson.favicon),
+    fonts: resolveFonts(docsJson.fonts).fonts,
     appearance: resolveAppearance(docsJson.appearance),
     metatags: resolveMetatags(docsJson.seo?.metatags),
     banner: resolveBanner(docsJson.banner),
@@ -552,7 +596,7 @@ function build() {
       }
       return { label: link.label, href: link.href };
     }),
-    anchors: docsJson.navigation?.global?.anchors ?? [],
+    anchors: resolveAnchors(docsJson.navigation?.global?.anchors),
     footer: docsJson.footer ? { socials: resolveFooterSocials(docsJson.footer.socials), links: resolveFooterLinks(docsJson.footer.links) } : undefined,
     icons: docsJson.icons,
     styling: docsJson.styling,
@@ -578,11 +622,17 @@ function build() {
             );
           }
           owner.set(id, variantIndex);
-          const frontmatter = readFrontmatter(path.join(CONTENT_DIR, `${id}.mdx`));
+          const generated = generatedPages(docsJson).get(id);
+          const frontmatter = generated
+            ? parseFrontmatter(generated.source)
+            : readFrontmatter(path.join(CONTENT_DIR, `${id}.mdx`));
           const page: NavPage = {
             id,
             slug: idToSlug(id),
             title: frontmatter.sidebarTitle ?? frontmatter.title ?? titleFromId(id),
+            tag: frontmatter.tag,
+            method: frontmatter.apiMethod,
+            deprecated: frontmatter.deprecated,
           };
           flatPages.push({ ...page, tab: tab.tab, group: group.group, description: frontmatter.description });
           return page;
@@ -645,9 +695,17 @@ function titleFromId(id: string): string {
     .join(" ");
 }
 
+function ownerIndex(slug: string[] | undefined): number {
+  const key = slugKey(slug);
+  const index = build().owner.get(key);
+  if (index === undefined) {
+    throw new Error(`Page "${key}" is not listed in docs.json navigation. Add it to a group, or remove its file.`);
+  }
+  return index;
+}
+
 function variantFor(slug: string[] | undefined): NavVariant {
-  const { variants, owner, defaultIndex } = build();
-  return variants[owner.get(slugKey(slug)) ?? defaultIndex];
+  return build().variants[ownerIndex(slug)];
 }
 
 export function getTabs(slug?: string[]): NavTab[] {
@@ -688,6 +746,12 @@ export function getFlatPages(slug?: string[]): FlatPage[] {
   return variantFor(slug).flatPages;
 }
 
+/** Pages of the variant docs.json marks as default (or the first one). */
+export function getDefaultFlatPages(): FlatPage[] {
+  const { variants, defaultIndex } = build();
+  return variants[defaultIndex].flatPages;
+}
+
 /** Pages of every language, version and product. */
 export function getAllFlatPages(): FlatPage[] {
   return build().variants.flatMap((variant) => variant.flatPages);
@@ -697,9 +761,8 @@ export function getAllFlatPages(): FlatPage[] {
  * entire sidebar tree" behavior confirmed in design-audit.md. */
 export function findTabForSlug(slug: string[] | undefined): NavTab | undefined {
   const { tabs, byId } = variantFor(slug);
-  if (!slug || slug.length === 0) return tabs[0];
   const page = byId.get(slugKey(slug));
-  if (!page) return tabs[0];
+  if (!page) throw new Error(`Page "${slugKey(slug)}" is not listed in docs.json navigation.`);
   return tabs.find((t) => t.tab === page.tab);
 }
 
@@ -716,11 +779,11 @@ export type Switcher = {
 /** The language, version or product choices, or null when docs.json has none.
  * Each option links to the first page of that choice. */
 export function getSwitcher(slug: string[] | undefined): Switcher | null {
-  const { kind, variants, owner, defaultIndex } = build();
+  const { kind, variants } = build();
   if (kind === null) return null;
   return {
     kind,
-    current: owner.get(slugKey(slug)) ?? defaultIndex,
+    current: ownerIndex(slug),
     options: variants.map((variant) => ({
       label: variant.label,
       href: "/" + variant.flatPages[0].slug.join("/"),
@@ -728,21 +791,20 @@ export function getSwitcher(slug: string[] | undefined): Switcher | null {
   };
 }
 
-/** Route slug array -> absolute .mdx file path. Root ("/") special-cases to
- * index.mdx, which exists in content but isn't listed in docs.json's nav. */
-export function slugToFile(slug: string[] | undefined): string {
-  const id = !slug || slug.length === 0 ? "index" : slug.join("/");
-  return path.join(CONTENT_DIR, `${id}.mdx`);
-}
-
 /** Feeds generateStaticParams — every page docs.json knows about, plus the
- * root. Content is fully known at build time so everything is prerendered.
- * Root uses an empty array (the documented convention for prerendering the
- * base route of an optional catch-all segment), not `undefined`. */
+ * root when "index" is one of them. Content is fully known at build time so
+ * everything is prerendered. Root uses an empty array (the documented
+ * convention for prerendering the base route of an optional catch-all
+ * segment), not `undefined`. */
 export function allSlugs(): { slug: string[] }[] {
-  const pages = getAllFlatPages().map((p) => ({ slug: p.slug }));
+  const flat = getAllFlatPages();
+  const pages = flat.map((p) => ({ slug: p.slug }));
   const redirects = getSiteRedirects().exact.map((r) => ({ slug: r.slug }));
-  return [{ slug: [] }, ...pages, ...redirects];
+  const listed = flat.some((p) => p.id === "index");
+  if (!listed && readPageSource("index") !== null) {
+    throw new Error('index.mdx exists but docs.json navigation does not list "index". Add it to a group, or remove the file.');
+  }
+  return [...(listed ? [{ slug: [] }] : []), ...pages, ...redirects];
 }
 
 export function getSiteRedirects(): Redirects {

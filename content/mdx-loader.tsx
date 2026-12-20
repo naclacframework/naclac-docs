@@ -53,10 +53,12 @@ import {
   UpdateEntry,
   Visibility,
 } from "@/mdx/extra-components";
+import { ApiEndpoint, ApiSection } from "@/mdx/api-components";
+import { ApiResponseItem, ApiResponses } from "@/mdx/api-response";
 import { Table as DocsTable } from "@/mdx/table-component";
 import { treeChildren } from "@/mdx/tree-list";
 import { CONTENT_DIR } from "./config";
-import { slugToFile, getSiteConfig } from "./nav";
+import { readPageSource, getSiteConfig } from "./nav";
 import { applyVariables } from "./docs-json.mjs";
 import { parseSnippetImports, readJsxSnippets } from "./snippets";
 
@@ -95,6 +97,10 @@ Color.Item = ColorItem;
 const mdxComponents: NonNullable<Parameters<typeof evaluate>[0]["components"]> = {
   Accordion,
   AccordionGroup,
+  ApiEndpoint,
+  ApiResponseItem,
+  ApiResponses,
+  ApiSection,
   Card,
   CardGroup,
   CodeGroup,
@@ -194,6 +200,14 @@ export async function evaluatePage(
     rehypePlugins: [rehypeSlug, ...searchPlugins, rehypeKatex, rehypeCodeMeta],
   };
 
+  const rejectApiFrontmatter = (frontmatter: Record<string, unknown>) => {
+    for (const key of ["openapi", "asyncapi", "openapi-schema"]) {
+      if (key in frontmatter) {
+        throw new Error(`${sourceName}: the frontmatter "${key}" is not supported yet. Generate API pages from docs.json navigation instead.`);
+      }
+    }
+  };
+
   if (definesInlineComponents(source)) {
     if (parsed.imports.length > 0) {
       throw new Error(`${sourceName}: a page that defines its own components cannot import snippets yet.`);
@@ -202,6 +216,7 @@ export async function evaluatePage(
     if ("error" in result) {
       throw new Error(`Could not compile ${sourceName}: ${result.error.message}`);
     }
+    rejectApiFrontmatter(result.frontmatter as Record<string, unknown>);
     return {
       content: (
         <ClientMdx
@@ -223,6 +238,7 @@ export async function evaluatePage(
   if (error) {
     throw new Error(`Could not compile ${sourceName}: ${error.message}`);
   }
+  rejectApiFrontmatter(frontmatter as Record<string, unknown>);
 
   return { content, frontmatter: frontmatter as PageFrontmatter };
 }
@@ -256,13 +272,9 @@ function snippetComponent(name: string, importerName: string, stack: string[]) {
  */
 export const loadPage = cache(
   async (slug: string[] | undefined): Promise<LoadedPage | null> => {
-    const filePath = slugToFile(slug);
-    let source: string;
-    try {
-      source = fs.readFileSync(filePath, "utf-8");
-    } catch {
-      return null;
-    }
-    return evaluatePage(source, `${slug?.join("/") || "index"}.mdx`);
+    const id = slug?.join("/") || "index";
+    const source = readPageSource(id);
+    if (source === null) return null;
+    return evaluatePage(source, `${id}.mdx`);
   }
 );
