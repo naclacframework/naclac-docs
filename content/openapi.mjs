@@ -6,6 +6,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { parse as parseYaml } from "yaml";
 
 const METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
@@ -16,34 +17,26 @@ function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+/** The file name under which the CLI stores the downloaded specification at `url`. */
+export function specCacheName(url) {
+  return `${createHash("sha256").update(url).digest("hex")}.txt`;
+}
+
+/** Thrown when a specification URL has not been downloaded into the cache the CLI prepares. */
+export class SpecUrlNotFetched extends Error {
+  constructor(url, where) {
+    super(`${where}: the specification URL "${url}" was not downloaded. Build and preview with the naclac-docs CLI, which downloads URL specifications first.`);
+    this.url = url;
+  }
+}
+
 /**
  * Reads the OpenAPI 3.x document at `file` (a path inside the project, with or
  * without a leading "/"). Throws when it is missing, unreadable, not 3.x, or
  * not JSON/YAML.
  */
 export function readSpec(contentDir, file, where) {
-  if (/^https?:\/\//.test(file)) {
-    throw new Error(`${where}: "${file}" is a URL. Download the specification into the project and reference the file; URL specifications are not supported yet.`);
-  }
-  const relative = file.replace(/^\/+/, "");
-  const absolute = path.resolve(contentDir, relative);
-  const inside = path.relative(contentDir, absolute);
-  if (inside.startsWith("..") || path.isAbsolute(inside)) {
-    throw new Error(`${where}: "${file}" points outside the project.`);
-  }
-  let text;
-  try {
-    text = fs.readFileSync(absolute, "utf-8");
-  } catch {
-    throw new Error(`${where}: the specification "${file}" does not exist; expected the file at ${absolute}.`);
-  }
-  let doc;
-  try {
-    doc = absolute.endsWith(".json") ? JSON.parse(text) : parseYaml(text);
-  } catch (error) {
-    throw new Error(`${where}: "${file}" is not valid ${absolute.endsWith(".json") ? "JSON" : "YAML"}: ${error.message}`);
-  }
-  if (!isObject(doc)) throw new Error(`${where}: "${file}" must contain an OpenAPI object.`);
+  const doc = readDocument(contentDir, file, where);
   if (typeof doc.swagger === "string") {
     throw new Error(`${where}: "${file}" is a Swagger ${doc.swagger} document. Convert it to OpenAPI 3 first.`);
   }
@@ -53,6 +46,45 @@ export function readSpec(contentDir, file, where) {
   if (!isObject(doc.paths) && !isObject(doc.webhooks)) {
     throw new Error(`${where}: "${file}" has neither "paths" nor "webhooks", so there is nothing to document.`);
   }
+  return doc;
+}
+
+/**
+ * Reads the JSON or YAML document at `file` (a path inside the project, with
+ * or without a leading "/") as an object. Throws when it is a URL, outside
+ * the project, missing, or not valid JSON/YAML.
+ */
+export function readDocument(contentDir, file, where) {
+  const isUrl = /^https?:\/\//.test(file);
+  let text;
+  let asJson;
+  if (isUrl) {
+    const dir = process.env.NACLAC_SPEC_CACHE;
+    const cached = dir ? path.join(dir, specCacheName(file)) : undefined;
+    if (cached === undefined || !fs.existsSync(cached)) throw new SpecUrlNotFetched(file, where);
+    text = fs.readFileSync(cached, "utf-8");
+    asJson = false;
+  } else {
+    const relative = file.replace(/^\/+/, "");
+    const absolute = path.resolve(contentDir, relative);
+    const inside = path.relative(contentDir, absolute);
+    if (inside.startsWith("..") || path.isAbsolute(inside)) {
+      throw new Error(`${where}: "${file}" points outside the project.`);
+    }
+    try {
+      text = fs.readFileSync(absolute, "utf-8");
+    } catch {
+      throw new Error(`${where}: the specification "${file}" does not exist; expected the file at ${absolute}.`);
+    }
+    asJson = absolute.endsWith(".json");
+  }
+  let doc;
+  try {
+    doc = asJson ? JSON.parse(text) : parseYaml(text);
+  } catch (error) {
+    throw new Error(`${where}: "${file}" is not valid ${asJson ? "JSON" : "JSON or YAML"}: ${error.message}`);
+  }
+  if (!isObject(doc)) throw new Error(`${where}: "${file}" must contain an object at its top level.`);
   return doc;
 }
 
@@ -110,20 +142,18 @@ function tagLabel(doc, tagName) {
 
 /**
  * Lists every documented operation of `doc` as `{ key, method, route, webhook,
- * operation, pathItem, tag }`, in document order, skipping `x-excluded`
- * operations. `key` is "METHOD /path" (webhooks: "WEBHOOK name"). Throws on
- * `x-hidden` and 3.2 tag hierarchies, which are not supported yet.
+ * operation, pathItem, tag, hidden }`, in document order, skipping `x-excluded`
+ * operations. `key` is "METHOD /path" (webhooks: "WEBHOOK name"); `hidden` is
+ * true for `x-hidden` operations, whose page exists but is not listed in the
+ * sidebar. Throws on 3.2 tag hierarchies, which are not supported yet.
  */
 export function listOperations(doc, where) {
   const operations = [];
   const add = (entry) => {
     const { operation } = entry;
     if (operation["x-excluded"] === true) return;
-    if (operation["x-hidden"] === true) {
-      throw new Error(`${where}: ${entry.key} sets "x-hidden", which is not supported yet. Remove it or use "x-excluded".`);
-    }
     const names = Array.isArray(operation.tags) ? operation.tags.filter((name) => typeof name === "string") : [];
-    operations.push({ ...entry, tag: names[0] });
+    operations.push({ ...entry, tag: names[0], hidden: operation["x-hidden"] === true });
   };
 
   for (const [route, rawItem] of Object.entries(doc.paths ?? {})) {
@@ -198,4 +228,4 @@ export function groupLabel(doc, tag) {
   return tag === undefined ? UNTAGGED_GROUP : tagLabel(doc, tag);
 }
 
-export { DEFAULT_DIRECTORY, METHODS, isObject };
+export { DEFAULT_DIRECTORY, METHODS, isObject, urlWords };

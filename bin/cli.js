@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { checkSettings, generatedPages, loadDocsJson } from "../content/docs-json.mjs";
 import { googleFontsUrl, localFontPaths, resolveFonts } from "../content/fonts.mjs";
+import { SpecUrlNotFetched, specCacheName } from "../content/openapi.mjs";
 import { normalizeNavigation } from "../content/navigation.mjs";
 import { MarkdownExportError, pageToMarkdown } from "../lib/page-markdown.mjs";
 
@@ -306,6 +307,39 @@ function generateMarkdownPages(contentDir, workspaceDir) {
   fs.writeFileSync(manifestPath, JSON.stringify(written));
 }
 
+async function fetchSpecUrls(contentDir, workspaceDir) {
+  const cacheDir = path.join(workspaceDir, ".naclac-specs");
+  fs.rmSync(cacheDir, { recursive: true, force: true });
+  fs.mkdirSync(cacheDir, { recursive: true });
+  process.env.NACLAC_SPEC_CACHE = cacheDir;
+
+  for (let round = 0; round < 100; round += 1) {
+    try {
+      loadDocsJson(contentDir);
+      return;
+    } catch (error) {
+      if (!(error instanceof SpecUrlNotFetched)) return;
+      const url = new URL(error.url);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
+        fail(`The specification URL ${error.url} must use https (http is allowed only for localhost).`);
+      }
+      let response;
+      try {
+        response = await fetch(error.url, { signal: AbortSignal.timeout(30000) });
+      } catch (fetchError) {
+        fail(`Could not download the specification ${error.url}: ${fetchError.message}`);
+      }
+      if (!response.ok) {
+        await response.body?.cancel();
+        fail(`Could not download the specification ${error.url}: the server answered ${response.status}.`);
+      }
+      fs.writeFileSync(path.join(cacheDir, specCacheName(error.url)), await response.text());
+    }
+  }
+  fail("docs.json references more than 100 specification URLs.");
+}
+
 async function prepareFonts(contentDir, engineDir) {
   let fonts;
   try {
@@ -335,6 +369,7 @@ async function prepareFonts(contentDir, engineDir) {
   } catch (error) {
     fail(`Could not reach Google Fonts to check the fonts in docs.json (${url}): ${error.message}`);
   }
+  await response.body?.cancel();
   if (!response.ok) {
     fail(
       `Google Fonts answered ${response.status} for ${url}. Check the spelling of the font family in docs.json, and that the family offers the weights in that URL; to use a font without them, set "source" to a font file.`
@@ -351,6 +386,7 @@ async function ensureProjectWorkspace(contentDir) {
 
   syncEngineFiles(PACKAGE_ROOT, workspaceDir);
   syncDocsAssets(contentDir, workspaceDir);
+  await fetchSpecUrls(contentDir, workspaceDir);
   generateMarkdownPages(contentDir, workspaceDir);
   await prepareFonts(contentDir, workspaceDir);
 

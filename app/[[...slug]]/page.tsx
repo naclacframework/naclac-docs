@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { allSlugs, findAdjacentPages, findRedirect, findGroupFirstPage, findPageMeta, getSiteConfig } from "@/content/nav";
+import { allSlugs, findAdjacentPages, findRedirect, findGroupFirstPage, findPageMeta, getSiteConfig, readPageSource } from "@/content/nav";
 import { loadPage } from "@/content/mdx-loader";
 import { ContextMenu } from "@/components/context-menu";
 import { Feedback } from "@/components/feedback";
@@ -44,6 +44,8 @@ export default async function DocPage({
   }
   const page = await loadPage(slug);
   if (!page) notFound();
+  const hasExamples = /<(Request|Response)Example[\s>]/.test(readPageSource(slug?.join("/") || "index") ?? "");
+  const marker = hasExamples ? <span hidden data-api-examples="" /> : null;
 
   const site = getSiteConfig();
   const meta = findPageMeta(slug);
@@ -54,6 +56,7 @@ export default async function DocPage({
   if (site.theme === "mint") {
     return (
       <>
+        {marker}
         <MintPageHeader
           eyebrow={meta?.group}
           title={page.frontmatter.title}
@@ -68,6 +71,7 @@ export default async function DocPage({
 
   return (
     <article className="max-w-none">
+      {marker}
       <header id="header" className="relative leading-none mb-6">
         <div className="mt-0.5 space-y-1">
           {meta && (

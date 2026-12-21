@@ -12,6 +12,8 @@ export const METHOD_STYLES: Record<string, string> = {
   HEAD: "bg-gray-500/15 text-gray-700 dark:text-gray-300",
   TRACE: "bg-gray-500/15 text-gray-700 dark:text-gray-300",
   WEBHOOK: "bg-purple-500/15 text-purple-700 dark:text-purple-400",
+  WS: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
+  WSS: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
 };
 
 function pathParts(path: string): Array<{ text: string; param: boolean }> {
@@ -24,11 +26,13 @@ function pathParts(path: string): Array<{ text: string; param: boolean }> {
 export function ApiEndpoint({
   method,
   path,
+  server,
   deprecated,
 }: {
   method: string;
   path: string;
   baseUrl?: string;
+  server?: string;
   deprecated?: boolean;
 }) {
   const style = METHOD_STYLES[method];
@@ -40,6 +44,8 @@ export function ApiEndpoint({
     >
       <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${style}`}>{method}</span>
       <span className="break-all font-mono text-sm text-gray-900 dark:text-gray-200">
+        {server && <span className="text-gray-500 dark:text-gray-400">{server}</span>}
+        {path === "/" && <span className="px-1 text-gray-400 dark:text-gray-500">/</span>}
         {pathParts(path).map((part, index) => (
           <span key={index}>
             {(index > 0 || path.startsWith("/")) && <span className="px-1 text-gray-400 dark:text-gray-500">/</span>}

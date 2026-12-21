@@ -1,5 +1,3 @@
-import fs from "node:fs";
-
 export type Frontmatter = {
   title?: string;
   sidebarTitle?: string;
@@ -33,14 +31,4 @@ export function parseFrontmatter(raw: string): Frontmatter {
     }
   }
   return result;
-}
-
-export function readFrontmatter(filePath: string): Frontmatter {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(filePath, "utf-8");
-  } catch {
-    return {};
-  }
-  return parseFrontmatter(raw);
 }

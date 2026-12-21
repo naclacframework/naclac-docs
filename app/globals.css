@@ -917,14 +917,17 @@ a.card :is([data-component-part="card-title"], [data-component-part="card-conten
 :root[data-banner-dismissed] [data-component-part="banner"] {
   display: none;
 }
-#content-container:has(#api-example-slot:not(:empty)) div:has(> #table-of-contents-layout) {
+#content-container:has([data-api-examples]) div:has(> #table-of-contents-layout) {
   display: none;
 }
-.api-slot-host:has(#api-example-slot:not(:empty)) #content-side-layout {
+.api-slot-host:has([data-api-examples]) #content-side-layout {
   display: none;
 }
 @media (min-width: 1280px) {
-  .api-slot-host:has(#api-example-slot:not(:empty)) {
+  #content-container:has([data-api-examples]) #api-example-slot {
+    display: block;
+  }
+  .api-slot-host:has([data-api-examples]) {
     padding-right: 26rem;
   }
 }

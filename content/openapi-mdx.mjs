@@ -85,7 +85,8 @@ function describe(schema) {
     lines.push(`String length: \`${schema.minLength ?? 0}\` to \`${schema.maxLength ?? "unbounded"}\``);
   }
   if (typeof schema.pattern === "string") lines.push(`Pattern: \`${schema.pattern.replace(/`/g, "'")}\``);
-  if (schema.example !== undefined) lines.push(`Example: \`${JSON.stringify(schema.example)}\``);
+  const example = schema.example ?? (Array.isArray(schema.examples) ? schema.examples[0] : undefined);
+  if (example !== undefined) lines.push(`Example: \`${JSON.stringify(example)}\``);
   return lines.join("\n\n");
 }
 
@@ -165,8 +166,9 @@ function field(ctx, name, rawSchema, kind, required, seen, depth, where) {
   const resolved = deref(ctx, rawSchema, seen, where);
   const schema = mergeAll(ctx, resolved.schema, resolved.seen, where);
   const label = typeLabel(ctx, schema, resolved.seen, where);
-  const component = kind === "response" ? "ResponseField" : "ParamField";
-  const locator = kind === "response" ? { attribute: "name", name } : { attribute: kind, name };
+  const named = kind === "response" || kind === "message";
+  const component = named ? "ResponseField" : "ParamField";
+  const locator = named ? { attribute: "name", name } : { attribute: kind, name };
   const text = describe(schema);
   const nested = resolved.cyclic ? "" : childContent(ctx, schema, kind, resolved.seen, depth, where);
   const recursive = resolved.cyclic ? `\n\nRecursive reference to \`${resolved.name}\`.` : "";
@@ -180,6 +182,7 @@ function sample(ctx, rawSchema, seen, depth, where) {
   if (resolved.cyclic) return null;
   const schema = mergeAll(ctx, resolved.schema, resolved.seen, where);
   if (schema.example !== undefined) return schema.example;
+  if (Array.isArray(schema.examples) && schema.examples.length > 0) return schema.examples[0];
   if (schema.default !== undefined) return schema.default;
   if (Array.isArray(schema.enum)) return schema.enum[0];
   const option = Array.isArray(schema.oneOf) ? schema.oneOf[0] : Array.isArray(schema.anyOf) ? schema.anyOf[0] : undefined;
@@ -206,7 +209,7 @@ function sample(ctx, rawSchema, seen, depth, where) {
       email: "user@example.com",
       uri: "https://example.com",
     };
-    return byFormat[schema.format] ?? "string";
+    return byFormat[schema.format] ?? "<string>";
   }
   return null;
 }
@@ -526,4 +529,34 @@ export function operationToMdx(doc, entry, title, specName, page = {}) {
     out.push("</CodeGroup>", "</ResponseExample>", "");
   }
   return out.filter((line) => line !== undefined).join("\n");
+}
+
+export { describe, deref, escapeMdx, field, frontmatter, jsx, mergeAll, sample, schemaBody, section, typeLabel };
+
+/**
+ * Returns the MDX source of the page for the schema `name` of
+ * `components.schemas`: the schema's description and its fields. `page` may
+ * carry `metadata` and `content` from the hand-written page that references it.
+ */
+export function schemaToMdx(doc, name, specName, page = {}) {
+  const ctx = { doc, baseUrl: "" };
+  const where = `${specName} schema ${name}`;
+  if (doc.components?.schemas?.[name] === undefined) {
+    throw new Error(`${where}: components.schemas has no schema named "${name}".`);
+  }
+  const resolved = deref(ctx, { $ref: `#/components/schemas/${name}` }, new Set(), where);
+  const schema = mergeAll(ctx, resolved.schema, resolved.seen, where);
+  const metadata = { ...(page.metadata ?? {}) };
+  const title = typeof metadata.title === "string" ? metadata.title : typeof schema.title === "string" ? schema.title : name;
+  if (metadata.description === undefined && typeof schema.description === "string" && schema.description.trim() !== "") {
+    metadata.description = schema.description.trim();
+  }
+  let fields = schemaBody(ctx, schema, "response", resolved.seen, 0, where);
+  if (fields === "") {
+    fields = `<ResponseField name=${jsx(name)} type=${jsx(typeLabel(ctx, schema, resolved.seen, where))}>\n${describe(schema)}\n</ResponseField>`;
+  }
+  const out = [frontmatter(title, metadata), ""];
+  if (typeof page.content === "string" && page.content.trim() !== "") out.push(page.content.trim(), "");
+  out.push(`${arrayNote(ctx, schema, resolved.seen, where)}${fields}`, "");
+  return out.join("\n");
 }

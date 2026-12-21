@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CONTENT_DIR } from "./config";
-import { parseFrontmatter, readFrontmatter } from "./frontmatter";
+import { parseFrontmatter } from "./frontmatter";
 import { generatedPages, loadDocsJson } from "./docs-json.mjs";
 import { resolveFonts, type Fonts } from "./fonts.mjs";
 import { normalizeNavigation, type NavigationKind } from "./navigation.mjs";
@@ -471,7 +471,7 @@ function readDocsJson(): DocsJson {
 }
 
 /** The pages generated from API specifications, by page id. */
-export function getGeneratedPages(): Map<string, { source: string }> {
+export function getGeneratedPages(): Map<string, { source: string; hidden?: boolean }> {
   return generatedPages(readDocsJson());
 }
 
@@ -490,6 +490,7 @@ type NavVariant = {
   label: string;
   tabs: NavTab[];
   flatPages: FlatPage[];
+  hiddenPages: FlatPage[];
   byId: Map<string, FlatPage>;
 };
 
@@ -610,11 +611,12 @@ function build() {
   const owner = new Map<string, number>();
   const variants: NavVariant[] = normalized.variants.map((variant, variantIndex) => {
     const flatPages: FlatPage[] = [];
+    const hiddenPages: FlatPage[] = [];
     const tabs: NavTab[] = variant.tabs.map((tab) => ({
       tab: tab.tab,
       groups: tab.groups.map((group) => ({
         group: group.group,
-        pages: group.pages.map((id) => {
+        pages: group.pages.flatMap((id) => {
           const earlier = owner.get(id);
           if (earlier !== undefined && earlier !== variantIndex) {
             throw new Error(
@@ -623,23 +625,46 @@ function build() {
           }
           owner.set(id, variantIndex);
           const generated = generatedPages(docsJson).get(id);
-          const frontmatter = generated
-            ? parseFrontmatter(generated.source)
-            : readFrontmatter(path.join(CONTENT_DIR, `${id}.mdx`));
+          let source: string;
+          if (generated) {
+            source = generated.source;
+          } else {
+            try {
+              source = fs.readFileSync(path.join(CONTENT_DIR, `${id}.mdx`), "utf-8");
+            } catch {
+              throw new Error(`docs.json lists "${id}" but ${id}.mdx does not exist.`);
+            }
+          }
+          const frontmatter = parseFrontmatter(source);
+          const label = frontmatter.sidebarTitle ?? frontmatter.title;
+          if (label === undefined) {
+            throw new Error(`${id}.mdx has no "title" in its frontmatter. Add one, for example: title: "Page title".`);
+          }
           const page: NavPage = {
             id,
             slug: idToSlug(id),
-            title: frontmatter.sidebarTitle ?? frontmatter.title ?? titleFromId(id),
+            title: label,
             tag: frontmatter.tag,
             method: frontmatter.apiMethod,
             deprecated: frontmatter.deprecated,
           };
-          flatPages.push({ ...page, tab: tab.tab, group: group.group, description: frontmatter.description });
-          return page;
+          const entry: FlatPage = { ...page, tab: tab.tab, group: group.group, description: frontmatter.description };
+          if (generated?.hidden) {
+            hiddenPages.push(entry);
+            return [];
+          }
+          flatPages.push(entry);
+          return [page];
         }),
-      })),
+      })).filter((group) => group.pages.length > 0),
     }));
-    return { label: variant.label, tabs, flatPages, byId: new Map(flatPages.map((p) => [p.id, p])) };
+    return {
+      label: variant.label,
+      tabs,
+      flatPages,
+      hiddenPages,
+      byId: new Map([...flatPages, ...hiddenPages].map((p) => [p.id, p])),
+    };
   });
 
   cached = { kind: normalized.kind, variants, defaultIndex: normalized.defaultIndex, owner, site };
@@ -687,13 +712,6 @@ export async function getGithubStars(url: string | undefined): Promise<number | 
   return data.stargazers_count;
 }
 
-function titleFromId(id: string): string {
-  const last = id.split("/").at(-1) ?? id;
-  return last
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-}
 
 function ownerIndex(slug: string[] | undefined): number {
   const key = slugKey(slug);
@@ -702,6 +720,10 @@ function ownerIndex(slug: string[] | undefined): number {
     throw new Error(`Page "${key}" is not listed in docs.json navigation. Add it to a group, or remove its file.`);
   }
   return index;
+}
+
+export function isListedPage(slug: string[] | undefined): boolean {
+  return build().owner.has(slugKey(slug));
 }
 
 function variantFor(slug: string[] | undefined): NavVariant {
@@ -798,7 +820,7 @@ export function getSwitcher(slug: string[] | undefined): Switcher | null {
  * segment), not `undefined`. */
 export function allSlugs(): { slug: string[] }[] {
   const flat = getAllFlatPages();
-  const pages = flat.map((p) => ({ slug: p.slug }));
+  const pages = [...flat, ...build().variants.flatMap((variant) => variant.hiddenPages)].map((p) => ({ slug: p.slug }));
   const redirects = getSiteRedirects().exact.map((r) => ({ slug: r.slug }));
   const listed = flat.some((p) => p.id === "index");
   if (!listed && readPageSource("index") !== null) {
@@ -808,7 +830,8 @@ export function allSlugs(): { slug: string[] }[] {
 }
 
 export function getSiteRedirects(): Redirects {
-  return getRedirects(readDocsJson(), new Set(getAllFlatPages().map((p) => p.id)));
+  const hidden = build().variants.flatMap((variant) => variant.hiddenPages);
+  return getRedirects(readDocsJson(), new Set([...getAllFlatPages(), ...hidden].map((p) => p.id)));
 }
 
 export function findRedirect(slug: string[] | undefined): Redirect | undefined {

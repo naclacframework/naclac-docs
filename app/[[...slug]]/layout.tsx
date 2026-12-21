@@ -1,4 +1,5 @@
-import { findRedirect, findTabForSlug, getFlatPages, getGithubStars, getSiteConfig, getSwitcher, getTabs } from "@/content/nav";
+import { notFound } from "next/navigation";
+import { findRedirect, findTabForSlug, isListedPage, getFlatPages, getGithubStars, getSiteConfig, getSwitcher, getTabs } from "@/content/nav";
 import { TopNav } from "@/components/top-nav";
 import { Sidebar } from "@/components/sidebar";
 import { Toc } from "@/components/toc";
@@ -22,6 +23,7 @@ export default async function DocsLayout({
 }: DocsLayoutProps) {
   const { slug } = await params;
   if (findRedirect(slug)) return <>{children}</>;
+  if (!isListedPage(slug)) notFound();
   const tabs = getTabs(slug);
   const currentTab = findTabForSlug(slug);
   if (!currentTab) {
