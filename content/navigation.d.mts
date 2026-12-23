@@ -1,4 +1,12 @@
-export type NormalizedGroup = { group: string; pages: string[] };
+export type NormalizedGroup = {
+  group: string;
+  icon?: string;
+  tag?: string;
+  root?: string;
+  expanded?: boolean;
+  items: Array<string | NormalizedGroup>;
+  pages: string[];
+};
 export type NormalizedTab = { tab: string; groups: NormalizedGroup[] };
 export type NormalizedVariant = { label: string; tabs: NormalizedTab[] };
 export type NavigationKind = "languages" | "versions" | "products";

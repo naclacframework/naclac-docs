@@ -5,9 +5,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
-import { DEFAULT_DIRECTORY, assignIds, groupLabel, isObject, listOperations, readSpec } from "./openapi.mjs";
+import { DEFAULT_DIRECTORY, assignIds, groupLabel, isObject, listOperations, readSpec, tagModel } from "./openapi.mjs";
 import { operationToMdx, schemaToMdx } from "./openapi-mdx.mjs";
 import { assignChannelIds, channelToMdx, listChannels, readAsyncSpec } from "./asyncapi.mjs";
+import { discoverOverlays, overlayTransform } from "./overlay-source.mjs";
 
 const ENDPOINT = /^(?:(\S+)\s+)?(GET|PUT|POST|DELETE|OPTIONS|HEAD|PATCH|TRACE)\s+(\/\S*)$/;
 const CONTAINER_KEYS = ["tabs", "dropdowns", "anchors", "menu", "languages", "versions", "products", "groups"];
@@ -22,7 +23,20 @@ function readReference(value, where, label = "openapi") {
     if (first.directory !== undefined && typeof first.directory !== "string") {
       throw new Error(`${where}: "directory" must be a string.`);
     }
-    return { file: first.source, directory: first.directory ?? DEFAULT_DIRECTORY, slugSource: first.slug ?? "summary" };
+    if (first.overlays !== undefined) {
+      if (label !== "openapi") throw new Error(`${where}: "overlays" works only with "openapi".`);
+      if (!Array.isArray(first.overlays) || first.overlays.some((file) => typeof file !== "string")) {
+        throw new Error(`${where}: "overlays" must be a list of file paths or https URLs.`);
+      }
+      const insecure = first.overlays.find((file) => /^http:\/\//.test(file));
+      if (insecure) throw new Error(`${where}: the overlay URL "${insecure}" must use https.`);
+    }
+    return {
+      file: first.source,
+      directory: first.directory ?? DEFAULT_DIRECTORY,
+      slugSource: first.slug ?? "summary",
+      overlays: first.overlays,
+    };
   }
   throw new Error(`${where}: "${label}" must be a path, or an object with a "source" path.`);
 }
@@ -38,16 +52,27 @@ export function expandOpenApi(navigation, contentDir) {
   const pages = new Map();
   const specs = new Map();
 
-  const specOf = (file, where) => {
-    if (!specs.has(file)) {
-      const doc = readSpec(contentDir, file, where);
-      specs.set(file, { doc, operations: listOperations(doc, `${where} (${file})`), named: new Map() });
+  let discovered;
+  const discoveredOverlays = () => (discovered ??= discoverOverlays(contentDir));
+
+  const specOf = (file, where, overlays) => {
+    const requested = overlays === undefined ? undefined : JSON.stringify(overlays);
+    const cached = specs.get(file);
+    if (cached) {
+      if (requested !== undefined && cached.overlayKey !== requested) {
+        throw new Error(`${where}: the specification "${file}" is referenced with different "overlays" lists; every reference to it must use the same list.`);
+      }
+      return cached;
     }
-    return specs.get(file);
+    const transform = overlayTransform(contentDir, file, overlays, discoveredOverlays, where);
+    const doc = readSpec(contentDir, file, where, transform);
+    const spec = { doc, operations: listOperations(doc, `${where} (${file})`), named: new Map(), overlayKey: requested };
+    specs.set(file, spec);
+    return spec;
   };
 
   const idsOf = (reference, where) => {
-    const spec = specOf(reference.file, where);
+    const spec = specOf(reference.file, where, reference.overlays);
     const key = `${reference.directory}|${reference.slugSource}`;
     if (!spec.named.has(key)) {
       spec.named.set(key, assignIds(spec.doc, spec.operations, { directory: reference.directory, slugSource: reference.slugSource }));
@@ -72,13 +97,36 @@ export function expandOpenApi(navigation, contentDir) {
 
   const tagGroups = (reference, where) => {
     const { spec } = idsOf(reference, where);
-    const buckets = new Map();
-    for (const entry of spec.operations) {
-      const label = groupLabel(spec.doc, entry.tag);
-      if (!buckets.has(label)) buckets.set(label, []);
-      buckets.get(label).push(register(reference, entry, where));
+    const model = tagModel(spec.doc, where);
+    if (!model.hierarchical) {
+      const buckets = new Map();
+      for (const entry of spec.operations) {
+        const label = groupLabel(spec.doc, entry.tag);
+        if (!buckets.has(label)) buckets.set(label, []);
+        buckets.get(label).push(register(reference, entry, where));
+      }
+      return [...buckets.entries()].map(([group, ids]) => ({ group, pages: ids }));
     }
-    return [...buckets.entries()].map(([group, ids]) => ({ group, pages: ids }));
+
+    const top = [];
+    const nodes = new Map();
+    const nodeFor = (name) => {
+      if (nodes.has(name)) return nodes.get(name);
+      const node = { group: groupLabel(spec.doc, name), pages: [], children: [] };
+      nodes.set(name, node);
+      const parent = model.declared.get(name)?.parent;
+      (parent === undefined ? top : nodeFor(parent).children).push(node);
+      return node;
+    };
+    const untagged = { group: groupLabel(spec.doc, undefined), pages: [], children: [] };
+    for (const entry of spec.operations) {
+      const id = register(reference, entry, where);
+      (entry.tag === undefined ? untagged : nodeFor(entry.tag)).pages.push(id);
+    }
+    if (untagged.pages.length > 0) top.push(untagged);
+    const toGroup = (node) => ({ group: node.group, pages: [...node.pages, ...node.children.map(toGroup).filter(Boolean)] });
+    const hasPages = (group) => group.pages.some((page) => typeof page === "string" || hasPages(page));
+    return top.map(toGroup).filter(hasPages);
   };
 
   const expandPages = (list, reference, where) =>

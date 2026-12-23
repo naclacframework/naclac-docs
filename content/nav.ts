@@ -4,7 +4,7 @@ import { CONTENT_DIR } from "./config";
 import { parseFrontmatter } from "./frontmatter";
 import { generatedPages, loadDocsJson } from "./docs-json.mjs";
 import { resolveFonts, type Fonts } from "./fonts.mjs";
-import { normalizeNavigation, type NavigationKind } from "./navigation.mjs";
+import { normalizeNavigation, type NavigationKind, type NormalizedGroup } from "./navigation.mjs";
 import type { RedirectPattern } from "./redirect-match";
 import { getRedirects, type Redirect, type Redirects } from "./redirects";
 
@@ -280,6 +280,11 @@ export type NavPage = {
 
 export type NavGroup = {
   group: string;
+  icon?: string;
+  tag?: string;
+  expanded?: boolean;
+  root?: NavPage;
+  items: Array<NavPage | NavGroup>;
   pages: NavPage[];
 };
 
@@ -291,6 +296,7 @@ export type NavTab = {
 export type FlatPage = NavPage & {
   tab: string;
   group: string;
+  groupPath: string[];
   description?: string;
 };
 
@@ -612,51 +618,73 @@ function build() {
   const variants: NavVariant[] = normalized.variants.map((variant, variantIndex) => {
     const flatPages: FlatPage[] = [];
     const hiddenPages: FlatPage[] = [];
+    const pageFor = (id: string, tabName: string, groupPath: string[]): NavPage | null => {
+      const earlier = owner.get(id);
+      if (earlier !== undefined && earlier !== variantIndex) {
+        throw new Error(
+          `docs.json lists page "${id}" under both "${normalized.variants[earlier].label}" and "${variant.label}". Give each ${normalized.kind ?? "variant"} its own pages.`
+        );
+      }
+      owner.set(id, variantIndex);
+      const generated = generatedPages(docsJson).get(id);
+      let source: string;
+      if (generated) {
+        source = generated.source;
+      } else {
+        try {
+          source = fs.readFileSync(path.join(CONTENT_DIR, `${id}.mdx`), "utf-8");
+        } catch {
+          throw new Error(`docs.json lists "${id}" but ${id}.mdx does not exist.`);
+        }
+      }
+      const frontmatter = parseFrontmatter(source);
+      const label = frontmatter.sidebarTitle ?? frontmatter.title;
+      if (label === undefined) {
+        throw new Error(`${id}.mdx has no "title" in its frontmatter. Add one, for example: title: "Page title".`);
+      }
+      const page: NavPage = {
+        id,
+        slug: idToSlug(id),
+        title: label,
+        tag: frontmatter.tag,
+        method: frontmatter.apiMethod,
+        deprecated: frontmatter.deprecated,
+      };
+      const entry: FlatPage = {
+        ...page,
+        tab: tabName,
+        group: groupPath[groupPath.length - 1],
+        groupPath,
+        description: frontmatter.description,
+      };
+      if (generated?.hidden) {
+        hiddenPages.push(entry);
+        return null;
+      }
+      flatPages.push(entry);
+      return page;
+    };
+
+    const buildGroup = (raw: NormalizedGroup, tabName: string, parents: string[]): NavGroup => {
+      const trail = [...parents, raw.group];
+      const root = raw.root === undefined ? undefined : (pageFor(raw.root, tabName, trail) ?? undefined);
+      const items: Array<NavPage | NavGroup> = [];
+      for (const item of raw.items) {
+        if (typeof item === "string") {
+          const page = pageFor(item, tabName, trail);
+          if (page) items.push(page);
+        } else {
+          const child = buildGroup(item, tabName, trail);
+          if (child.pages.length > 0) items.push(child);
+        }
+      }
+      const pages = [...(root ? [root] : []), ...items.flatMap((item) => ("group" in item ? item.pages : [item]))];
+      return { group: raw.group, icon: raw.icon, tag: raw.tag, expanded: raw.expanded, root, items, pages };
+    };
+
     const tabs: NavTab[] = variant.tabs.map((tab) => ({
       tab: tab.tab,
-      groups: tab.groups.map((group) => ({
-        group: group.group,
-        pages: group.pages.flatMap((id) => {
-          const earlier = owner.get(id);
-          if (earlier !== undefined && earlier !== variantIndex) {
-            throw new Error(
-              `docs.json lists page "${id}" under both "${normalized.variants[earlier].label}" and "${variant.label}". Give each ${normalized.kind ?? "variant"} its own pages.`
-            );
-          }
-          owner.set(id, variantIndex);
-          const generated = generatedPages(docsJson).get(id);
-          let source: string;
-          if (generated) {
-            source = generated.source;
-          } else {
-            try {
-              source = fs.readFileSync(path.join(CONTENT_DIR, `${id}.mdx`), "utf-8");
-            } catch {
-              throw new Error(`docs.json lists "${id}" but ${id}.mdx does not exist.`);
-            }
-          }
-          const frontmatter = parseFrontmatter(source);
-          const label = frontmatter.sidebarTitle ?? frontmatter.title;
-          if (label === undefined) {
-            throw new Error(`${id}.mdx has no "title" in its frontmatter. Add one, for example: title: "Page title".`);
-          }
-          const page: NavPage = {
-            id,
-            slug: idToSlug(id),
-            title: label,
-            tag: frontmatter.tag,
-            method: frontmatter.apiMethod,
-            deprecated: frontmatter.deprecated,
-          };
-          const entry: FlatPage = { ...page, tab: tab.tab, group: group.group, description: frontmatter.description };
-          if (generated?.hidden) {
-            hiddenPages.push(entry);
-            return [];
-          }
-          flatPages.push(entry);
-          return [page];
-        }),
-      })).filter((group) => group.pages.length > 0),
+      groups: tab.groups.map((group) => buildGroup(group, tab.tab, [])).filter((group) => group.pages.length > 0),
     }));
     return {
       label: variant.label,
@@ -742,8 +770,16 @@ export function findGroupFirstPage(
   slug?: string[]
 ): NavPage | undefined {
   const tab = getTabs(slug).find((t) => t.tab === tabName);
-  const group = tab?.groups.find((g) => g.group === groupName);
-  return group?.pages[0];
+  const find = (groups: NavGroup[]): NavGroup | undefined => {
+    for (const group of groups) {
+      if (group.group === groupName) return group;
+      const nested = find(group.items.filter((item): item is NavGroup => "group" in item));
+      if (nested) return nested;
+    }
+    return undefined;
+  };
+  const group = tab ? find(tab.groups) : undefined;
+  return group?.root ?? group?.pages[0];
 }
 
 /** Prev/next page for footer pagination, scoped to the current tab only —

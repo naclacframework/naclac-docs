@@ -438,6 +438,7 @@ export function operationToMdx(doc, entry, title, specName, page = {}) {
   const metadata = { ...(isObject(mint.metadata) ? mint.metadata : {}), ...(page.metadata ?? {}) };
   if (typeof metadata.title === "string") title = metadata.title;
   metadata.apiMethod = entry.webhook ? "WEBHOOK" : entry.method.toUpperCase();
+  if (metadata.tag === undefined && entry.badge !== undefined) metadata.tag = entry.badge;
   if (operation.deprecated === true) metadata.deprecated = true;
   if (metadata.description === undefined && typeof operation.description === "string" && operation.description.trim() !== "") {
     metadata.description = operation.description.trim();

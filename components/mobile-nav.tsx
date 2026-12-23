@@ -18,7 +18,7 @@ import {
 } from "./theme-toggle";
 
 const THEME_OPTIONS: ThemePreference[] = ["system", "light", "dark"];
-import { PagePills } from "./page-pills";
+import { SidebarTree } from "./sidebar-tree";
 import { VariantList } from "./variant-switcher";
 import type { Switcher } from "@/content/nav";
 
@@ -486,41 +486,13 @@ export function MobileSidebarDrawer({
               </ul>
             )}
 
-            <div>
-              {tab.groups.map((group, groupIndex) => (
-                <div key={group.group} className={groupIndex === 0 ? "" : "mt-6"}>
-                  <div className="sidebar-group-header flex items-center gap-2.5 pl-4 mb-3.5 font-semibold text-gray-900 dark:text-gray-200">
-                    <h3 className="sidebar-title text-[length:inherit] font-[inherit] leading-[inherit]">
-                      <span>{group.group}</span>
-                    </h3>
-                  </div>
-                  <ul className="sidebar-group space-y-px">
-                    {group.pages.map((page) => {
-                      const activeSlug = currentSlugKey || "index";
-                      const active = page.slug.join("/") === activeSlug || page.id === activeSlug;
-                      const pageHref = page.id === "index" ? "/" : `/${page.slug.join("/")}`;
-                      return (
-                        <li key={page.id} className="relative">
-                          <Link
-                            href={pageHref}
-                            onClick={onClose}
-                            className={
-                              "group flex items-start pr-3 py-1.5 pl-4 gap-x-3 text-left break-words hyphens-auto w-full rounded-xl " +
-                              (active
-                                ? "bg-primary/10 text-primary [text-shadow:-0.2px_0_0_currentColor,0.2px_0_0_currentColor] dark:text-primary-light dark:bg-primary-light/10"
-                                : "hover:bg-gray-600/5 dark:hover:bg-gray-200/5 text-gray-700 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300")
-                            }
-                          >
-                            <span className="min-w-0 max-w-full break-words hyphens-auto">{page.title}</span>
-                            <PagePills page={page} />
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            <SidebarTree
+              groups={tab.groups}
+              activeSlug={currentSlugKey || "index"}
+              layout="mint-mobile"
+              iconLibrary={iconLibrary}
+              onNavigate={onClose}
+            />
           </div>
         </div>
       </div>,
@@ -693,46 +665,14 @@ export function MobileSidebarDrawer({
         {/* Sidebar Nav Items */}
         <div className="scrollbar-common flex-1 overflow-y-auto min-h-0 overscroll-contain touch-pan-y px-5 py-4">
           <div className="text-sm">
-            {tab.groups.map((group) => (
-              <div key={group.group} className="mb-6 last:mb-0">
-                <div
-                  className={
-                    "sidebar-group-header flex items-center gap-2.5 pl-4 mb-2.5 text-gray-900 dark:text-gray-200 " +
-                    (theme === "sequoia" ? "text-xs font-normal" : "text-xs font-semibold capitalize")
-                  }
-                >
-                  <h3 className="sidebar-title text-[length:inherit] font-[inherit]">
-                    {group.group}
-                  </h3>
-                </div>
-                <ul className="sidebar-group space-y-px">
-                  {group.pages.map((page) => {
-                    const activeSlug = currentSlugKey || "index";
-                    const active = page.slug.join("/") === activeSlug || page.id === activeSlug;
-                    const pageHref = page.id === "index" ? "/" : `/${page.slug.join("/")}`;
-                    return (
-                      <li key={page.id} className="relative">
-                        <Link
-                          href={pageHref}
-                          onClick={onClose}
-                          className={
-                            "group flex items-start pr-3 py-1.5 pl-4 gap-x-3 text-left break-words hyphens-auto w-full rounded-md transition-colors " +
-                            (active
-                              ? "text-primary dark:text-primary-light [text-shadow:-0.2px_0_0_currentColor,0.2px_0_0_currentColor]"
-                              : "text-gray-700 dark:text-gray-400 hover:text-primary hover:dark:text-primary-light")
-                          }
-                        >
-                          <span className="min-w-0 max-w-full break-words hyphens-auto">
-                            {page.title}
-                          </span>
-                          <PagePills page={page} />
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+            <SidebarTree
+              groups={tab.groups}
+              activeSlug={currentSlugKey || "index"}
+              layout="classic-mobile"
+              sequoia={theme === "sequoia"}
+              iconLibrary={iconLibrary}
+              onNavigate={onClose}
+            />
           </div>
         </div>
       </div>

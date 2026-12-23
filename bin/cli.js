@@ -328,7 +328,8 @@ async function fetchSpecUrls(contentDir, workspaceDir) {
       try {
         response = await fetch(error.url, { signal: AbortSignal.timeout(30000) });
       } catch (fetchError) {
-        fail(`Could not download the specification ${error.url}: ${fetchError.message}`);
+        const cause = fetchError.cause?.code ?? fetchError.cause?.message;
+        fail(`Could not download the specification ${error.url}: ${fetchError.message}${cause ? ` (${cause})` : ""}.`);
       }
       if (!response.ok) {
         await response.body?.cancel();

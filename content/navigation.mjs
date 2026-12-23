@@ -19,25 +19,58 @@ function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function expandGroup(group, where) {
+const GROUP_KEYS = ["group", "pages", "icon", "tag", "root", "expanded"];
+const GROUP_WARNED = [
+  ["directory", "directory listings for groups are not generated"],
+  ["iconType", "the icon style is not applied"],
+  ["boost", "the search ranking boost is not applied"],
+];
+
+/**
+ * One group as `{ group, icon?, tag?, root?, expanded?, items, pages }`.
+ * `items` keeps the authored order of page ids and nested groups; `pages` is
+ * every page id of the group and its descendants, depth first, the root page
+ * first. Throws on a malformed group or one that uses a setting that cannot
+ * be ignored safely.
+ */
+function expandGroup(group, notes, where) {
+  if (!isObject(group)) throw new Error(`${where}: a group must be an object.`);
   if (typeof group.group !== "string") throw new Error(`${where}: a group needs a "group" name.`);
-  if (!Array.isArray(group.pages)) throw new Error(`${where}: group "${group.group}" needs a "pages" list.`);
-  const direct = group.pages.filter((page) => typeof page === "string");
-  const nested = group.pages.filter(isObject);
-  const result = direct.length > 0 ? [{ group: group.group, pages: direct }] : [];
-  for (const child of nested) {
-    if (child.group === undefined) {
-      throw new Error(`${where}: group "${group.group}" has a pages entry that is neither a page nor a group.`);
-    }
-    result.push(...expandGroup(child, where));
+  const here = `${where}: group "${group.group}"`;
+  if (!Array.isArray(group.pages)) throw new Error(`${here} needs a "pages" list.`);
+  for (const key of Object.keys(group)) {
+    if (GROUP_KEYS.includes(key)) continue;
+    const warned = GROUP_WARNED.find(([name]) => name === key);
+    if (!warned) throw new Error(`${here} has the setting "${key}", which is not supported.`);
+    notes.push(`${here} sets "${key}": ${warned[1]}.`);
   }
-  return result;
+  for (const key of ["icon", "tag", "root"]) {
+    if (group[key] !== undefined && (typeof group[key] !== "string" || group[key] === "")) {
+      throw new Error(`${here}: "${key}" must be a non-empty string.`);
+    }
+  }
+  if (group.expanded !== undefined && typeof group.expanded !== "boolean") {
+    throw new Error(`${here}: "expanded" must be true or false.`);
+  }
+
+  const items = group.pages.map((entry) => {
+    if (typeof entry === "string") {
+      if (entry === group.root) throw new Error(`${here} lists "${entry}" as both its root and one of its pages.`);
+      return entry;
+    }
+    if (!isObject(entry) || entry.group === undefined) {
+      throw new Error(`${here} has a pages entry that is neither a page nor a group.`);
+    }
+    return expandGroup(entry, notes, where);
+  });
+  const pages = [...(group.root === undefined ? [] : [group.root]), ...items.flatMap((item) => (typeof item === "string" ? [item] : item.pages))];
+  return { group: group.group, icon: group.icon, tag: group.tag, root: group.root, expanded: group.expanded, items, pages };
 }
 
 function groupsOf(entry, fallbackName, notes, where) {
-  if (Array.isArray(entry.groups)) return entry.groups.flatMap((group) => expandGroup(group, where));
+  if (Array.isArray(entry.groups)) return entry.groups.map((group) => expandGroup(group, notes, where));
   if (Array.isArray(entry.pages)) {
-    return expandGroup({ group: fallbackName, pages: entry.pages }, where);
+    return [expandGroup({ group: fallbackName, pages: entry.pages }, notes, where)];
   }
   const inner = tabsOf(entry, fallbackName, notes, where);
   return inner.flatMap((tab) => tab.groups);

@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { PagePills } from "@/components/page-pills";
+import { SidebarTree } from "@/components/sidebar-tree";
 import type { AnchorItem, NavTab } from "@/content/nav";
 
 export function Sidebar({
@@ -68,50 +67,13 @@ export function Sidebar({
             })}
           </ul>
         )}
-        <div className="flex flex-col mt-2 gap-6 lg:gap-8 first:mt-0">
-          {tab.groups.map((group) => (
-            <div key={group.group}>
-              <div
-                className={
-                  "sidebar-group-header flex items-center gap-2.5 pl-4 mb-3.5 lg:mb-2.5 text-gray-900 dark:text-gray-200 text-xs " +
-                  (isSequoia ? "font-normal" : "font-semibold capitalize")
-                }
-              >
-                <h3 className="sidebar-title">{group.group}</h3>
-              </div>
-              <ul className="sidebar-group space-y-px flex flex-col">
-                {group.pages.map((page) => {
-                  const active = page.slug.join("/") === activeSlug || page.id === activeSlug;
-                  const pageHref = page.id === "index" ? "/" : `/${page.slug.join("/")}`;
-                  return (
-                    <li
-                      key={page.id}
-                      id={pageHref}
-                      data-title={page.title}
-                      data-active={active ? "true" : undefined}
-                    >
-                      <Link
-                        href={pageHref}
-                        data-active={active ? "true" : undefined}
-                        className={
-                          "group flex items-start pr-3 py-1.5 pl-4 gap-x-3 text-left break-words hyphens-auto w-full transition-colors " +
-                          (active
-                            ? "text-primary dark:text-primary-light [text-shadow:-0.2px_0_0_currentColor,0.2px_0_0_currentColor]"
-                            : "text-gray-700 dark:text-gray-400 hover:text-primary hover:dark:text-primary-light")
-                        }
-                      >
-                        <span className="min-w-0 max-w-full break-words hyphens-auto">
-                          {page.title}
-                        </span>
-                        <PagePills page={page} />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <SidebarTree
+          groups={tab.groups}
+          activeSlug={activeSlug}
+          layout="classic-desktop"
+          sequoia={isSequoia}
+          iconLibrary={iconLibrary}
+        />
       </div>
     </nav>
   </div>

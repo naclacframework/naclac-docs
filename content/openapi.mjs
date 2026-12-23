@@ -35,8 +35,8 @@ export class SpecUrlNotFetched extends Error {
  * without a leading "/"). Throws when it is missing, unreadable, not 3.x, or
  * not JSON/YAML.
  */
-export function readSpec(contentDir, file, where) {
-  const doc = readDocument(contentDir, file, where);
+export function readSpec(contentDir, file, where, transform = (parsed) => parsed) {
+  const doc = transform(readDocument(contentDir, file, where));
   if (typeof doc.swagger === "string") {
     throw new Error(`${where}: "${file}" is a Swagger ${doc.swagger} document. Convert it to OpenAPI 3 first.`);
   }
@@ -137,7 +137,49 @@ function methodPathSlug(method, route) {
 
 function tagLabel(doc, tagName) {
   const tag = (doc.tags ?? []).find((entry) => entry?.name === tagName);
-  return tag?.["x-group"] ?? tag?.["x-displayName"] ?? tagName;
+  const summary = String(doc.openapi).startsWith("3.2") ? tag?.summary : undefined;
+  return tag?.["x-group"] ?? tag?.["x-displayName"] ?? summary ?? tagName;
+}
+
+/**
+ * The tag declarations of `doc`: `{ declared, hierarchical }`. `hierarchical`
+ * is true for OpenAPI 3.2 documents, whose tags may nest through `parent` and
+ * be a navigation group, a badge or neither through `kind`; 3.0 and 3.1
+ * documents keep one flat group per tag. Throws on duplicate tag names, a
+ * `parent` that names no tag, and a cycle of parents (3.2 only).
+ */
+export function tagModel(doc, where) {
+  const declared = new Map();
+  for (const tag of doc.tags ?? []) {
+    if (!isObject(tag) || typeof tag.name !== "string") throw new Error(`${where}: every tag needs a "name".`);
+    if (declared.has(tag.name)) throw new Error(`${where}: the tag "${tag.name}" is declared twice.`);
+    declared.set(tag.name, tag);
+  }
+  const hierarchical = String(doc.openapi).startsWith("3.2");
+  if (hierarchical) {
+    for (const tag of declared.values()) {
+      if (tag.parent === undefined) continue;
+      if (!declared.has(tag.parent)) throw new Error(`${where}: the tag "${tag.name}" has the parent "${tag.parent}", which is not a declared tag.`);
+      const chain = new Set([tag.name]);
+      for (let up = tag.parent; up !== undefined; up = declared.get(up).parent) {
+        if (chain.has(up)) throw new Error(`${where}: the tag parents form a cycle through "${up}".`);
+        chain.add(up);
+      }
+    }
+  }
+  return { declared, hierarchical };
+}
+
+function placement(model, names) {
+  if (!model.hierarchical) return { tag: names[0], badge: undefined };
+  const kindOf = (name) => model.declared.get(name)?.kind;
+  const tag =
+    names.find((name) => kindOf(name) === "nav") ??
+    names.find((name) => model.declared.has(name) && kindOf(name) === undefined) ??
+    names.find((name) => !model.declared.has(name));
+  const badgeName = names.find((name) => kindOf(name) === "badge");
+  const badgeTag = badgeName === undefined ? undefined : model.declared.get(badgeName);
+  return { tag, badge: badgeTag === undefined ? undefined : (badgeTag.summary ?? badgeTag.name) };
 }
 
 /**
@@ -145,15 +187,17 @@ function tagLabel(doc, tagName) {
  * operation, pathItem, tag, hidden }`, in document order, skipping `x-excluded`
  * operations. `key` is "METHOD /path" (webhooks: "WEBHOOK name"); `hidden` is
  * true for `x-hidden` operations, whose page exists but is not listed in the
- * sidebar. Throws on 3.2 tag hierarchies, which are not supported yet.
+ * sidebar. `tag` is the tag that places the operation in the navigation and
+ * `badge` the label of its badge tag, per `tagModel`.
  */
 export function listOperations(doc, where) {
   const operations = [];
+  const model = tagModel(doc, where);
   const add = (entry) => {
     const { operation } = entry;
     if (operation["x-excluded"] === true) return;
     const names = Array.isArray(operation.tags) ? operation.tags.filter((name) => typeof name === "string") : [];
-    operations.push({ ...entry, tag: names[0], hidden: operation["x-hidden"] === true });
+    operations.push({ ...entry, ...placement(model, names), hidden: operation["x-hidden"] === true });
   };
 
   for (const [route, rawItem] of Object.entries(doc.paths ?? {})) {
@@ -170,11 +214,6 @@ export function listOperations(doc, where) {
     for (const method of METHODS) {
       if (!isObject(pathItem) || pathItem[method] === undefined) continue;
       add({ key: `WEBHOOK ${name}`, method, route: name, webhook: true, operation: pathItem[method], pathItem });
-    }
-  }
-  for (const tag of doc.tags ?? []) {
-    if (tag?.parent !== undefined || tag?.kind !== undefined) {
-      throw new Error(`${where}: tag "${tag.name}" uses "parent" or "kind" (OpenAPI 3.2 tag hierarchies), which is not supported yet.`);
     }
   }
   return operations;
